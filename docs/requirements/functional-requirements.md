@@ -1,0 +1,19 @@
+# Requisitos funcionales
+
+Cada fila es un criterio de aceptación pendiente. La [SRS](SRS.md) especifica las reglas y la [estrategia de pruebas](../testing/testing-strategy.md) describe cómo comprobarlas.
+
+| ID | Entrega | Capacidad y criterio observable | Prueba |
+| --- | --- | --- | --- |
+| RF-01 | v0.2.0 | Autenticar a un usuario de demo. Al cerrar, revocar o expirar su sesión, una nueva petición protegida falla sin cambiar datos. | QA-01 |
+| RF-02 | v0.2.0 | Crear organizaciones y gestionar membresías. Una persona que pierde acceso a A conserva su acceso válido a B y deja de obtener resultados de A inmediatamente en su próxima petición. | QA-02 |
+| RF-03 | v0.3.0 | Resolver roles por membresía. Rechazar operaciones sin permiso y excluir datos de otra empresa de detalle, listas, totales y estado web. | QA-03 |
+| RF-04 | v0.4.0 | Registrar materiales y depósitos. Un SKU normalizado puede existir en dos empresas, una sola vez por empresa. Impedir referencias cruzadas. | QA-04 |
+| RF-05 | v0.4.0 | Mostrar físico, reservado, disponible y Kardex por material y depósito. Rechazar salidas superiores al disponible y reconstruir saldos desde movimientos. | QA-05 |
+| RF-06 | v0.4.0 → v0.6.0 | Reservar, consumir y liberar. Con 10 disponibles y dos solicitudes de 7 solo una se confirma. Repetir la reserva con la misma clave no altera la cantidad. Integrar con OT en v0.6.0. | QA-06 |
+| RF-07 | v0.5.0 | Mantener proveedores y emitir OC. Con permiso y límite igual al total, otro actor puede aprobar. Sin permiso, con límite menor o como creador, no puede hacerlo. | QA-07 |
+| RF-08 | v0.5.0 | Recibir 6 de 10, repetir la entrega con la misma clave y recibir 4. Persisten dos recepciones que suman 10 unidades. Se rechaza la sobreentrega. | QA-08 |
+| RF-09 | v0.6.0 | Recorrer el ciclo de OT con transiciones autorizadas y control de versión. Cancelar antes del inicio libera reservas una vez. Cerrar con remanente falla. | QA-09 |
+| RF-10 | Desde v0.2.0 | Atribuir cada cambio crítico confirmado a su actor y organización. Conservar historial y distinguir reintentos, rechazos y reversiones sin almacenar secretos. | QA-10 |
+| RF-11 | v0.6.0 | Completar el circuito con dos empresas, recargar la vista y comprobar 4 unidades físicas, 0 reservadas, 4 disponibles en A e historial aislado de B. | QA-11 |
+
+La primera prueba de RF-06 ejercita el servicio de inventario con referencias de prueba. Ningún usuario podrá reservar contra una OT ficticia por la API pública.

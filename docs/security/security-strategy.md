@@ -1,0 +1,28 @@
+# Seguridad del MVP
+
+Diseño para v0.2.0–v0.6.0. Los controles y sus pruebas están pendientes. La prioridad es impedir lecturas entre empresas, preservar el stock y poder atribuir cada cambio a una persona autorizada.
+
+## Límites de confianza
+
+| Límite y riesgo | Control previsto | Evidencia para el PR |
+| --- | --- | --- |
+| Navegador → API. Suplantación o petición involuntaria. | HTTPS, [sesiones revocables y CSRF](../adr/0005-authentication.md), respuestas genéricas de login y límite de intentos por cuenta y origen. | Pruebas HTTP de expiración, cierre y límite de intentos. Prueba de navegador con dos sesiones. |
+| React → API. Cambio de organización con datos anteriores en pantalla. | Incluir usuario y organización en claves de caché. Al salir o cambiar de empresa, limpiar datos anteriores y descartar respuestas tardías. | Demorar una respuesta de A y cambiar a B. Ninguna fila, cantidad ni nombre de A reaparece. |
+| API → dominio. Acción fuera de rol o sobre un objeto ajeno. | Denegar por defecto y aplicar el [contexto por organización](../adr/0004-tenancy.md) a cada petición. Verificar también monto, estado, asignación y demás condiciones de la [SRS](../requirements/SRS.md). | Probar tanto el caso permitido como su rechazo por rol, empresa y membresía revocada. Incluir listados, totales e historial. |
+| Entrada → almacenamiento → pantalla. Datos inesperados, SQL injection o XSS. | Validar tipos, tamaños y campos permitidos. Parametrizar consultas y limitar columnas de ordenamiento. Mostrar las descripciones como texto y evitar HTML sin sanitizar. | Rechazar campos reservados al servidor. Verificar que el texto de una OT se muestra literalmente y no altera el documento. |
+| API → PostgreSQL. Reintentos, concurrencia o fallo parcial. | Aplicar restricciones, idempotencia y transacciones con auditoría. Separar permisos de migración y ejecución. | Repetir una recepción, competir por stock e interrumpir una transacción. Reconciliar documentos, movimientos, saldos y auditoría. |
+| Repositorio → CI → entorno. Exposición de secretos o datos industriales. | Usar datos sintéticos, secretos por entorno, permisos mínimos de CI, lockfile y revisión de dependencias. Excluir credenciales, dumps y archivos privados. | Revisar el diff y los artefactos de CI antes de publicar. Verificar que el build web solo incluye configuración pública. |
+
+## Qué debe quedar registrado
+
+**Cambios confirmados.** Registrar en la misma transacción el actor, la organización validada, la acción, el tipo e ID de entidad, la fecha UTC y un identificador de correlación. Si falla la escritura de auditoría, revertir el cambio de negocio. Una repetición idempotente conserva un solo evento de negocio. Restringir la lectura por organización y permiso e impedir que el rol de base de datos de la API modifique o borre eventos.
+
+**Accesos y rechazos.** Emitir eventos de seguridad separados del cambio de negocio, incluso si hubo rollback. Usar códigos de motivo y registrar actor u organización solo si se verificaron. Excluir de logs, trazas y auditoría las contraseñas, los hashes de credenciales, las cookies, los tokens, las cadenas de conexión y los cuerpos completos de las peticiones. Omitir detalles internos en las respuestas de error. Definir retención y responsables de acceso antes de operar con datos reales.
+
+## Criterio para avanzar
+
+Cada función nueva debe identificar su acción, recursos, autorización, fallo esperado y evidencia en la [estrategia de testing](../testing/testing-strategy.md). Un acceso cruzado, un efecto sin permiso, una filtración de secretos o una mutación crítica sin auditoría bloquean la entrega afectada. Al incorporar documentos, jobs o exportaciones, revisar sus límites y extender las pruebas de aislamiento.
+
+## Referencias
+
+Fuentes consultadas el 12 de diciembre de 2026, incluidas las enlazadas en ambos ADR. Se propone usar [OWASP ASVS](https://asvs.owasp.org/) para seleccionar verificaciones por versión, junto con las guías OWASP de [autenticación](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [autorización](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) y [registro seguro](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
