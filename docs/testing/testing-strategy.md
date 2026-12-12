@@ -1,0 +1,55 @@
+# Estrategia de pruebas
+
+Plan de Fase 0. Todos los casos están pendientes de implementación y ejecución. Los resultados esperados se derivan de los [requisitos funcionales](../requirements/functional-requirements.md), la [SRS](../requirements/SRS.md) y las [metas de calidad](../requirements/non-functional-requirements.md).
+
+## Qué probar y dónde
+
+Probar las reglas puras con pruebas unitarias. Para autorización, transacciones, bloqueos y restricciones, usar la API con PostgreSQL real, migraciones de la versión bajo prueba y el rol de aplicación. Reservar Playwright para flujos de usuario. Cada ejecución parte de datos sintéticos aislados y repetibles.
+
+| Caso | Requisito | Nivel y acción | Resultado esperado |
+| --- | --- | --- | --- |
+| QA-01 | RF-01 | HTTP · Iniciar sesión, cerrarla y volver a usar la sesión anterior. Repetir tras expirar. | Acceso válido al inicio. Tras cierre o expiración, las operaciones protegidas se rechazan sin cambios. |
+| QA-02 | RF-02 | Integración · Dar a un usuario membresía en A y B. Revocar A con sesión abierta y reintentar una operación previa de A con la misma clave. | El acceso a A se rechaza incluso al solicitar el resultado guardado. La membresía de B conserva sus permisos propios. |
+| QA-03 | RF-03 | HTTP y UI · Consultar, listar y modificar objetos de B como usuario exclusivo de A. En A repetir sin el permiso requerido. Con otro usuario miembro de ambas, cambiar de organización con la vista abierta. | Sin datos ajenos en respuestas, listados, totales o caché visible. Sin mutaciones indebidas. |
+| QA-04 | RF-04 | Integración · Repetir SKU en A y registrarlo también en B. Combinar material de A con depósito de B. | Se admite el SKU en B. Se rechazan el duplicado local y la referencia cruzada. |
+| QA-05 | RF-05 | Unidad e integración · Registrar entradas y salidas. Intentar una salida superior al disponible y reconciliar por organización, material y depósito. | El físico coincide con los movimientos netos. El rechazo deja el saldo intacto. Siempre se cumple `0 ≤ reservado ≤ físico`. |
+| QA-06 | RF-06 | Integración · Competir por las mismas unidades, reintentar la reserva ganadora y probar consumo y liberación por encima del remanente. | Una sola reserva efectiva. El reintento idéntico conserva el resultado y no duplica unidades. Se rechazan los excesos. |
+| QA-07 | RF-07 | Unidad y HTTP · Intentar recibir una OC pendiente. Probar aprobación por el creador, sin permiso y con límite un centavo menor al total. Aprobar con otro actor autorizado cuyo límite coincida con el total. | Solo la última aprobación cambia el estado. Aprobar aún no incrementa el stock. |
+| QA-08 | RF-08 | Integración · Recibir parcialmente, reintentar, completar y exceder el pendiente. Simular una falla antes del commit. | Cada recepción válida genera un solo ingreso por línea. Sin sobreentrega ni efectos parciales. |
+| QA-09 | RF-09 | Unidad y HTTP · Recorrer las transiciones de OT por rol. Intentar saltar a cierre, cerrar con una reserva abierta y cancelar otra OT asignada con reserva. | Se impiden los cierres inválidos. La cancelación libera una sola vez, conserva el físico y deja historial. |
+| QA-10 | RF-10 | Integración · Comparar una operación confirmada, un reintento idéntico y una transacción revertida. | Una sola acción de negocio confirmada con organización, actor, entidad, acción y fecha. Ningún éxito ficticio ni secretos en registros. |
+| QA-11 | RF-11 | E2E · Ejecutar la demo de abajo con perfiles distintos y volver a abrir la OT. | Persisten los saldos y el historial. El perfil de B no ve movimientos de A. |
+
+## Demo de aceptación del MVP
+
+En A, empezar con un material sin stock, un depósito y una orden aprobada por diez unidades. Usar B como control independiente. Leer saldos persistidos tras cada paso y contrastarlos con la interfaz.
+
+| Paso en A | Físico | Reservado | Disponible |
+| --- | ---: | ---: | ---: |
+| Recibir 6 con clave K1 | 6 | 0 | 6 |
+| Reintentar K1, mismo actor y contenido | 6 | 0 | 6 |
+| Recibir las 4 restantes con K2 | 10 | 0 | 10 |
+| Dos OT en estado `ASIGNADA` solicitan 7 cada una. Solo una obtiene la reserva | 10 | 7 | 3 |
+| La ganadora pasa a `EN_EJECUCION` y consume 6 de su reserva | 4 | 1 | 3 |
+| Liberar 1, pasar por control y cerrar | 4 | 0 | 4 |
+
+**Concurrencia (QA-06).** Usar dos conexiones y transacciones independientes, con claves distintas. Sincronizar el inicio de las escrituras con una barrera. En v0.4.0, probar la competencia en Inventario con referencias de prueba. En v0.6.0, repetir desde dos OT asignadas. Comprobar una aceptación y un rechazo por disponibilidad, sin asumir cuál OT gana. Repetir con datos nuevos. Un timeout o una excepción inesperada es un fallo de prueba. La demo visual por sí sola no acredita concurrencia.
+
+**Reintentos y fallos (QA-08).** En escenarios independientes, enviar K1 en paralelo dos veces y repetir tras perder la respuesta de una operación confirmada. Reutilizar K1 con una cantidad diferente dentro de la misma organización, actor y operación debe producir conflicto. Con solo 4 pendientes, disputar dos recepciones de 4 con claves distintas. Solo una puede confirmarse. Finalmente, inyectar un fallo entre la escritura de la recepción y el fin de la transacción. Verificar que documento, movimiento, saldo y auditoría de éxito vuelven al estado inicial y que el reintento puede completarse una vez.
+
+**Transiciones en conflicto (QA-09).** Desde dos sesiones autorizadas, intentar cancelar e iniciar la misma OT asignada con idéntica versión y claves distintas. Debe confirmarse una sola transición. Verificar un conflicto para la versión obsoleta, un único incremento de versión y liberación de reservas solo si ganó la cancelación.
+
+**Cambio de operario (QA-09).** Revocar la membresía del operario durante la ejecución. Confirmar que no puede seguir consumiendo, reasignar con supervisión y retomar con el nuevo operario. Comprobar la continuidad del historial y de las cantidades ya consumidas y reservadas.
+
+## Evidencia para cada entrega
+
+| Caso | Procedimiento y evidencia requerida |
+| --- | --- |
+| QA-12 · Migración y recuperación | En bases descartables, migrar desde cero y desde la versión anterior con datos sintéticos. Restaurar un backup en otra base vacía. Registrar tiempos, comparar recuentos, saldos por organización e historial y repetir QA-03. |
+| QA-13 · Accesibilidad | Revisar login, recepción y cierre de OT en móvil y escritorio. Combinar análisis automático con teclado, foco visible, etiquetas, errores anunciados y contraste. Registrar hallazgos frente a WCAG 2.2 AA. Una puntuación de Lighthouse por sí sola no certifica accesibilidad. |
+| QA-14 · Rendimiento | Fijar antes de medir las rutas, volumen de datos, equipo, red, usuarios concurrentes, calentamiento y duración. Registrar p95 y tasa de errores por ruta. En la web documentar versión de Lighthouse, perfil, pantallas y mediana de tres corridas del mismo build. Contrastar con las metas de calidad. |
+| QA-15 · Cobertura | Identificar los archivos de reglas críticas de permisos, reservas, recepción y transiciones. Publicar cobertura por módulo y detalle de ramas sin probar. Una regla crítica que falla bloquea la entrega aunque el promedio cumpla la meta. |
+
+En cada PR ejecutar los controles disponibles de lint, tipos, build y pruebas de las áreas afectadas. Incluir integración ante cambios en permisos, datos o transacciones. Para el MVP, repetir QA-11 desde una instalación limpia. Antes de una release, revisar además recuperación, accesibilidad, rendimiento y cobertura.
+
+Registrar por caso la revisión de código, entorno, seed, comando o pasos, resultado esperado y observado, y enlace a evidencia sin secretos. Distinguir aprobado, fallido, bloqueado y pendiente. Cada defecto corregido debe conservar una prueba de regresión.

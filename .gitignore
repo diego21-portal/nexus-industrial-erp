@@ -1,0 +1,29 @@
+# Configuración privada y claves
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Dependencias, build y pruebas
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# Copias locales de datos
+*.dump
+*.backup
+*.sql.gz
+/pgdata/
+
+# Archivos locales del sistema
+.DS_Store
+Thumbs.db
