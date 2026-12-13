@@ -1,6 +1,6 @@
 {
   "name": "nexus-industrial-erp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -12,6 +12,8 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "build": "pnpm -r run build",
+    "db:migrate": "pnpm --filter @nexus/api db:migrate",
+    "db:provision-user": "pnpm --filter @nexus/api db:provision-user",
     "dev:api": "pnpm --filter @nexus/api dev",
     "dev:web": "pnpm --filter @nexus/web dev"
   },

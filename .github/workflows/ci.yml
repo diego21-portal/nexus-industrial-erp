@@ -38,5 +38,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: Verificar API, permisos y persistencia con PostgreSQL real
+      - name: Verificar migraciones, disponibilidad e identidad con PostgreSQL real
         run: bash infrastructure/docker/smoke-ci.sh

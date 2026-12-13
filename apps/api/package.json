@@ -4,9 +4,12 @@
   "type": "module",
   "scripts": {
     "db:generate": "prisma generate",
+    "db:migrate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate deploy",
+    "db:provision-user": "pnpm run build && node --env-file-if-exists=../../.env integration/provision-user.mjs",
     "build": "pnpm run db:generate && tsc -p tsconfig.json",
     "typecheck": "pnpm run db:generate && tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test",
+    "test:identity": "node --test integration/identity.mjs",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm run build && pnpm start"
   },

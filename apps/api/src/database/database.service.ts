@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
 
@@ -30,10 +30,12 @@ export class DatabaseService implements OnModuleDestroy {
   }
 
   async verifyConnection(): Promise<void> {
-    if (!this.client) {
-      throw new Error('A PostgreSQL connection URL is required.');
-    }
-    await this.client.$queryRaw`SELECT 1`;
+    await this.getClient().$queryRaw`SELECT 1`;
+  }
+
+  getClient(): PrismaClient {
+    if (!this.client) throw new ServiceUnavailableException('Database unavailable.');
+    return this.client;
   }
 
   async onModuleDestroy(): Promise<void> {
