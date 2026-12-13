@@ -1,6 +1,6 @@
 # Trabajo en Nexus Industrial ERP
 
-- Consultar [README](README.md), [roadmap](docs/roadmap.md) y [backlog](docs/backlog.md). Distinguir diseños propuestos de código existente. En Fase 0 aún no hay comandos de aplicación.
+- Consultar [README](README.md), [roadmap](docs/roadmap.md) y [backlog](docs/backlog.md). Verificar qué módulos existen y cuáles siguen en diseño. Usar los comandos versionados de la [guía local](docs/development/local-setup.md).
 - Revisar el estado de Git antes de editar. Conservar los cambios ajenos y limitar cada tarea a su alcance. Si se divide el trabajo, asignar archivos distintos y revisar el resultado integrado.
 - Usar la [SRS](docs/requirements/SRS.md) y los [casos de QA](docs/testing/testing-strategy.md) para identificar la regla y su prueba. Si cambia una decisión de arquitectura, actualizar el ADR afectado.
 - Para cada operación de negocio verificar organización, membresía y permiso en el servidor. Mantener movimientos de inventario trazables y cambios relacionados en una transacción. Probar concurrencia y aislamiento con PostgreSQL real.

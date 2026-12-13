@@ -1,0 +1,29 @@
+name: nexus-industrial-erp
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_DB: nexus
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${NEXUS_DB_ADMIN_PASSWORD:?copy .env.example to .env}
+      NEXUS_DB_MIGRATOR_PASSWORD: ${NEXUS_DB_MIGRATOR_PASSWORD:?copy .env.example to .env}
+      NEXUS_DB_APP_PASSWORD: ${NEXUS_DB_APP_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:${NEXUS_DB_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infrastructure/docker/init-postgres.sh:/docker-entrypoint-initdb.d/10-init-nexus.sh:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${NEXUS_DB_APP_PASSWORD}"
+          psql -X -w -h 127.0.0.1 -U nexus_app -d nexus -Atqc 'SELECT 1'
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+volumes:
+  postgres-data:
