@@ -1,4 +1,4 @@
-# Desarrollo local · Base de v0.1.0
+# Desarrollo local
 
 ## Versiones y requisitos
 
@@ -21,17 +21,18 @@ Desde la raíz del repositorio:
 pnpm install --frozen-lockfile
 if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 docker compose up --wait db
+pnpm db:migrate
 ```
 
-Usá los valores de ejemplo solo en este entorno descartable. La API toma `DATABASE_URL` y `API_PORT` del entorno del proceso o del `.env` raíz. Si cambiás el puerto local de la base, ajustá juntos `NEXUS_DB_PORT` y `DATABASE_URL`.
+Usá los valores de ejemplo solo en este entorno descartable. La API toma `DATABASE_URL` y `API_PORT` del entorno del proceso o del `.env` raíz. Las migraciones usan `MIGRATION_DATABASE_URL`. Si cambiás el puerto local de la base, ajustá `NEXUS_DB_PORT` y ambas URLs. Si guardaste un `.env` de v0.1.0, agregá `MIGRATION_DATABASE_URL`, `APP_ORIGIN` y `AUTH_ALLOW_INSECURE_LOCAL_HTTP` sin sobrescribir tus valores.
 
 El workspace permite los scripts de instalación de Prisma y sus motores para las versiones exactas declaradas. Su CLI valida el runtime y prepara componentes de Prisma. La generación del cliente se ejecuta explícitamente en los comandos de la API. [Política de scripts de pnpm](https://pnpm.io/settings/build#allowbuilds).
 
 1. En la primera terminal, ejecutá `pnpm dev:api`. El comando genera Prisma, compila y arranca NestJS. Para actualizar cambios de la API, detenelo y ejecutalo otra vez.
-2. En otra terminal, ejecutá `pnpm dev:web`. Vite recarga cambios en la web. Su proxy reenvía `/health/live` y `/health/ready` a la API local, con el mismo `API_PORT`.
-3. Abrí [Nexus local](http://127.0.0.1:5173). Con ambos procesos y la base activos, la web debe indicar que la API y PostgreSQL están disponibles.
+2. En otra terminal, ejecutá `pnpm dev:web`. Vite recarga cambios en la web. Su proxy reenvía `/api/`, `/health/live` y `/health/ready` a la API local, con el mismo `API_PORT`.
+3. Abrí [Nexus local](http://127.0.0.1:5173). La vista de estado indica la conectividad. Para entrar al sistema, [creá una cuenta de demo](identity.md#provisionar-cuentas-locales).
 
-La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y crea `nexus_app` con permiso de conexión y uso del esquema, y `nexus_migrator` como propietario del esquema `public`. La API usa `nexus_app`. Las migraciones de dominio se incorporarán en entregas posteriores. Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 guarda el clúster en un subdirectorio del volumen montado en `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
+La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. La primera migración crea las tablas de identidad, organizaciones y auditoría con permisos explícitos del rol de aplicación. `pnpm db:migrate` aplica migraciones pendientes y sirve para actualizar un volumen de v0.1.0. Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
 
 Para detener el entorno, interrumpí ambos procesos de Node y ejecutá `docker compose stop db`. El volumen conserva el estado.
 
@@ -58,4 +59,4 @@ pnpm test
 pnpm build
 ```
 
-Las pruebas del workspace cubren el contrato HTTP y la lectura de estados de la web. La CI agrega un smoke test que arranca PostgreSQL real, comprueba los roles, recrea el contenedor y verifica disponibilidad, caída y recuperación de la API. [Workflow del repositorio](../../.github/workflows/ci.yml).
+Las pruebas del workspace cubren el contrato HTTP y los clientes web. La CI agrega un smoke test que arranca PostgreSQL real, aplica las migraciones, comprueba roles y persistencia y verifica disponibilidad, sesiones y revocación de membresías. [Workflow del repositorio](../../.github/workflows/ci.yml).

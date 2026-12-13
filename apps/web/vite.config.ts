@@ -11,11 +11,10 @@ export default defineConfig(({ mode }) => {
     throw new Error('API_PORT debe ser un puerto entre 1 y 65535.');
   }
 
+  const target = `http://127.0.0.1:${apiPort}`;
   const proxy = {
-    '^/health/(live|ready)(?:\\?|$)': {
-      target: `http://127.0.0.1:${apiPort}`,
-      proxyTimeout: 4_500,
-    },
+    '^/health/(live|ready)(?:\\?|$)': { target, proxyTimeout: 4_500 },
+    '/api/': { target, proxyTimeout: 9_000 },
   };
 
   return {

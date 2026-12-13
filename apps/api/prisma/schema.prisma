@@ -8,3 +8,96 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum MembershipRole {
+  OWNER
+  MEMBER
+
+  @@map("membership_role")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  displayName  String   @map("display_name") @db.VarChar(120)
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  sessions    Session[]
+  events      AuditEvent[] @relation("AuditActor")
+  changes     AuditEvent[] @relation("AuditSubject")
+
+  @@map("users")
+}
+
+model Organization {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  events      AuditEvent[]
+
+  @@map("organizations")
+}
+
+model Membership {
+  userId         String         @map("user_id") @db.Uuid
+  organizationId String         @map("organization_id") @db.Uuid
+  role           MembershipRole @default(MEMBER)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  revokedAt      DateTime?      @map("revoked_at") @db.Timestamptz(3)
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activeSessions Session[]
+
+  @@id([userId, organizationId])
+  @@index([organizationId, revokedAt])
+  @@map("memberships")
+}
+
+model Session {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenDigest          String    @unique @map("token_digest") @db.VarChar(64)
+  userId               String    @map("user_id") @db.Uuid
+  activeOrganizationId String?   @map("active_organization_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt           DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  idleExpiresAt        DateTime  @map("idle_expires_at") @db.Timestamptz(3)
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user             User        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activeMembership Membership? @relation(fields: [userId, activeOrganizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([userId, activeOrganizationId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model AuthChallenge {
+  tokenDigest String   @id @map("token_digest") @db.VarChar(64)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("auth_challenges")
+}
+
+model AuditEvent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           String   @db.VarChar(64)
+  userId         String?  @map("user_id") @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  subjectUserId  String?  @map("subject_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user         User?         @relation("AuditActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subjectUser  User?         @relation("AuditSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_events")
+}

@@ -72,6 +72,8 @@ SQL
 )
 assert_value "t" "$app_has_expected_access" "The application role exceeds its intended scope."
 
+pnpm db:migrate
+
 query_as nexus_migrator NEXUS_DB_MIGRATOR_PASSWORD <<'SQL'
 CREATE TABLE public.nexus_ci_probe (marker integer PRIMARY KEY);
 INSERT INTO public.nexus_ci_probe VALUES (42);
@@ -91,3 +93,5 @@ assert_value "42" \
   "$(query_as nexus_app NEXUS_DB_APP_PASSWORD -c 'SELECT marker FROM public.nexus_ci_probe')" \
   "The marker did not persist across PostgreSQL container recreation."
 echo "PostgreSQL role isolation and volume persistence verified"
+
+NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:identity

@@ -1,154 +1,140 @@
-import { useEffect, useState } from 'react';
-import { checkHealth } from './health';
-import type { HealthReport } from './health';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { HealthPanel } from './HealthPanel';
+import { hasStatus, identityApi, identityErrorMessage } from './identity-api';
+import type { Session } from './identity-api';
+import { OrganizationWorkspace } from './OrganizationWorkspace';
 
-type Check =
-  | { phase: 'checking'; attempt: number }
-  | { phase: 'checked'; attempt: number; report: HealthReport; checkedAt: Date };
+type AuthState =
+  | { kind: 'checking' }
+  | { kind: 'unavailable'; error: string }
+  | { kind: 'signed-out'; notice?: string }
+  | { kind: 'signed-in'; session: Session };
 
-type ServiceStatus = {
-  label: string;
-  tone: 'neutral' | 'ok' | 'warning' | 'error';
-};
+function LoginForm({ notice, onLogin }: { notice?: string; onLogin: (session: Session) => void }) {
+  const submitting = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
 
-type DisplayStatus = {
-  api: ServiceStatus;
-  database: ServiceStatus;
-  guidance?: string;
-};
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
 
-const checking: ServiceStatus = { label: 'Comprobando', tone: 'neutral' };
-const available: ServiceStatus = { label: 'Disponible', tone: 'ok' };
-const unverified: ServiceStatus = { label: 'Sin verificar', tone: 'neutral' };
-
-function describeStatus(report: HealthReport | undefined): DisplayStatus {
-  if (!report) {
-    return { api: checking, database: checking };
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const email = String(values.get('email') ?? '').trim();
+    const password = String(values.get('password') ?? '');
+    submitting.current = true;
+    setPending(true);
+    setError('');
+    try {
+      onLogin(await identityApi.login(email, password));
+    } catch (failure) {
+      if (hasStatus(failure, 401)) {
+        setError('El correo o la contraseña son incorrectos.');
+        const input = form.elements.namedItem('password');
+        if (input instanceof HTMLInputElement) {
+          input.value = '';
+          input.focus();
+        }
+      } else {
+        setError(identityErrorMessage(failure));
+      }
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
   }
 
-  if (report.kind === 'ready') {
-    return { api: available, database: available };
-  }
-
-  if (report.kind === 'database-unavailable') {
-    return {
-      api: available,
-      database: { label: 'No disponible', tone: 'warning' },
-      guidance: 'Revisá la conexión de la base y volvé a comprobar.',
-    };
-  }
-
-  return {
-    api: report.live
-      ? available
-      : {
-          label: report.reason === 'network' ? 'Sin conexión' : 'Respuesta inesperada',
-          tone: 'error',
-        },
-    database: unverified,
-    guidance:
-      report.reason === 'invalid-response'
-        ? 'La respuesta recibida no coincide con el contrato de estado. Volvé a comprobar.'
-        : report.live
-          ? 'Se perdió la comunicación durante la comprobación de PostgreSQL. Volvé a comprobar.'
-          : 'Revisá que el servidor de la API esté en ejecución y volvé a comprobar.',
-  };
-}
-
-function ServiceCard({
-  id,
-  name,
-  endpoint,
-  status,
-}: {
-  id: string;
-  name: string;
-  endpoint: string;
-  status: ServiceStatus;
-}) {
   return (
-    <section className="service-card" aria-labelledby={id}>
-      <h2 id={id}>{name}</h2>
-      <p className="service-endpoint">
-        <code>GET {endpoint}</code>
-      </p>
-      <span className={`service-status service-status--${status.tone}`}>{status.label}</span>
+    <section className="panel login-panel" aria-labelledby="login-title">
+      <h1 id="login-title">Iniciar sesión</h1>
+      <p className="muted">Ingresá con tu cuenta para acceder a tus organizaciones.</p>
+      {notice && <p className="feedback feedback--notice" role="status">{notice}</p>}
+      <form className="form-stack" onSubmit={(event) => void submit(event)} aria-busy={pending}>
+        <label className="field">
+          <span>Correo electrónico</span>
+          <input type="email" name="email" autoComplete="username" maxLength={254} required />
+        </label>
+        <label className="field">
+          <span>Contraseña</span>
+          <input type="password" name="password" autoComplete="current-password" maxLength={1024} required />
+        </label>
+        {error && <p className="feedback feedback--error" role="alert">{error}</p>}
+        <button type="submit" disabled={pending}>{pending ? 'Ingresando…' : 'Ingresar'}</button>
+      </form>
     </section>
   );
 }
 
 export function App() {
-  const [check, setCheck] = useState<Check>({ phase: 'checking', attempt: 0 });
-  const { attempt } = check;
+  const [state, setState] = useState<AuthState>({ kind: 'checking' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-
-    void checkHealth(controller.signal).then((report) => {
-      if (!controller.signal.aborted) {
-        setCheck({ phase: 'checked', attempt, report, checkedAt: new Date() });
-      }
-    });
-
+    void identityApi.getSession(controller.signal).then(
+      (session) => {
+        if (!controller.signal.aborted) setState({ kind: 'signed-in', session });
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        setState(hasStatus(error, 401)
+          ? { kind: 'signed-out' }
+          : { kind: 'unavailable', error: identityErrorMessage(error) });
+      },
+    );
     return () => controller.abort();
   }, [attempt]);
 
-  const pending = check.phase === 'checking';
-  const { api, database, guidance } = describeStatus(
-    check.phase === 'checked' ? check.report : undefined,
+  const updateSession = useCallback((session: Session) => setState({ kind: 'signed-in', session }), []);
+  const expireSession = useCallback(
+    () => setState({ kind: 'signed-out', notice: 'Tu sesión terminó. Volvé a ingresar.' }),
+    [],
+  );
+  const signOut = useCallback(
+    () => setState({ kind: 'signed-out', notice: 'Cerraste sesión.' }),
+    [],
   );
 
-  function recheck() {
-    setCheck((current) =>
-      current.phase === 'checking'
-        ? current
-        : { phase: 'checking', attempt: current.attempt + 1 },
-    );
+  function retrySession() {
+    setState({ kind: 'checking' });
+    setAttempt((current) => current + 1);
   }
 
   return (
     <>
       <header className="site-header">
         <div className="page-width site-header__inner">
-          <span className="brand-mark" aria-hidden="true">
-            N
-          </span>
+          <span className="brand-mark" aria-hidden="true">N</span>
           <span>Nexus Industrial ERP</span>
         </div>
       </header>
-
       <main className="page-width workspace">
-        <div className="workspace-heading">
-          <div>
-            <h1>Estado del sistema</h1>
-            <p>Conectividad con la API y PostgreSQL.</p>
-          </div>
-          <button type="button" onClick={recheck} aria-disabled={pending}>
-            Volver a comprobar
-          </button>
-        </div>
-
-        <div className="service-grid" aria-busy={pending}>
-          <ServiceCard id="api" name="API" endpoint="/health/live" status={api} />
-          <ServiceCard id="database" name="PostgreSQL" endpoint="/health/ready" status={database} />
-        </div>
-
-        {guidance && <p className="guidance">{guidance}</p>}
-
-        {check.phase === 'checked' && (
-          <p className="checked-at">
-            Última comprobación{' '}
-            <time dateTime={check.checkedAt.toISOString()}>
-              {check.checkedAt.toLocaleTimeString('es-AR')}
-            </time>
-          </p>
+        {state.kind === 'checking' && (
+          <section className="panel access-status">
+            <h1>Acceso</h1>
+            <p className="muted" role="status">Comprobando sesión…</p>
+          </section>
         )}
-
-        <p className="visually-hidden" role="status" aria-atomic="true">
-          {pending
-            ? 'Comprobando la API y PostgreSQL.'
-            : `API. ${api.label}. PostgreSQL. ${database.label}. ${guidance ?? ''}`}
-        </p>
+        {state.kind === 'unavailable' && (
+          <section className="panel access-status">
+            <h1>Acceso</h1>
+            <p className="feedback feedback--error" role="alert">{state.error}</p>
+            <button type="button" onClick={retrySession}>Volver a comprobar</button>
+          </section>
+        )}
+        {state.kind === 'signed-out' && <LoginForm notice={state.notice} onLogin={updateSession} />}
+        {state.kind === 'signed-in' && (
+          <OrganizationWorkspace
+            key={state.session.user.id}
+            session={state.session}
+            onSessionExpired={expireSession}
+            onSessionChange={updateSession}
+            onSignOut={signOut}
+          />
+        )}
+        <HealthPanel />
       </main>
     </>
   );
