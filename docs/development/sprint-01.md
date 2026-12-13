@@ -2,7 +2,7 @@
 
 **Objetivo de v0.1.0** · Una persona clona el repositorio, inicia el entorno documentado, abre la web y ve si la API puede consultar PostgreSQL. Al interrumpir la conexión, la web explica el fallo y permite recuperarse. El mismo circuito se verifica en CI.
 
-**Punto de partida.** El [diagnóstico](environment-diagnosis.md) registra herramientas y límites observados. Los comandos de proyecto y las rutas HTTP de este sprint son contratos propuestos, pendientes de implementación. Quedan fuera el login, los modelos de negocio y los servicios de mensajería.
+**Punto de partida.** El [diagnóstico inicial](environment-diagnosis.md) registra lo observado antes de implementar. La [guía local](local-setup.md) documenta la base del sprint. El login, los modelos de negocio y la mensajería corresponden a incrementos posteriores.
 
 ## Orden de trabajo
 
@@ -16,12 +16,12 @@
 
 NEX-01 es la primera tarea de código. Si PostgreSQL sigue bloqueado, avanzar con el contrato de NEX-03 y los estados de NEX-04 mediante un doble de prueba. Mantener NEX-02 y la integración real abiertos. Incorporar los controles de CI que ya existan con cada PR y completar el circuito en NEX-05.
 
-## Contrato mínimo de integración propuesto
+## Contrato mínimo de integración
 
 | Consulta | Base disponible | Base inaccesible |
 | --- | --- | --- |
-| `GET /health/live` | `200`, proceso activo | `200` mientras el proceso siga atendiendo |
-| `GET /health/ready` | `200` tras una consulta simple con el cliente de la API | `503` con estado genérico y sin exponer detalles del driver |
+| `GET /health/live` | `200`, `{"status":"ok"}` | `200` mientras el proceso siga atendiendo |
+| `GET /health/ready` | `200`, `{"status":"ready"}` después de `SELECT 1` | `503`, `{"status":"unavailable"}` |
 
 Si la propia API es inaccesible, la web debe distinguir un error de red de un `503` y ofrecer reintento. Al recuperarse, debe reemplazar el error por un estado actualizado sin recargar toda la aplicación.
 

@@ -2,7 +2,19 @@
 
 Plataforma de operaciones industriales para conectar compras, inventario y órdenes de trabajo en empresas metalúrgicas y electromecánicas.
 
-**Estado · Fase 0 — planificación y diseño.** El repositorio contiene especificaciones. Todavía no hay aplicación ejecutable, instalación, despliegue ni releases.
+**Estado · Sprint 01, base de v0.1.0.** La primera versión de la web muestra si la API responde y puede consultar PostgreSQL. Los flujos industriales descritos abajo pertenecen al roadmap.
+
+## Arranque local
+
+Usá Node.js **24.24.0 LTS**, pnpm **12.29.0** y Docker con Compose. Desde la raíz, en PowerShell:
+
+```powershell
+pnpm install --frozen-lockfile
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+docker compose up --wait db
+```
+
+Creá `.env` una sola vez y conservá tus valores si ya existe. En terminales separadas, ejecutá `pnpm dev:api` y `pnpm dev:web`. Abrí [la web local](http://127.0.0.1:5173). La API usa el puerto 3000 y PostgreSQL el 55432 por defecto. [Guía de arranque y verificación](docs/development/local-setup.md).
 
 ## El caso que guía el desarrollo
 
