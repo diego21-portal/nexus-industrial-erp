@@ -16,6 +16,13 @@ enum MembershipRole {
   @@map("membership_role")
 }
 
+enum OrganizationPermission {
+  MEMBERS_READ
+  MEMBERS_MANAGE
+
+  @@map("organization_permission")
+}
+
 model User {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email        String   @unique @db.VarChar(254)
@@ -38,8 +45,25 @@ model Organization {
 
   memberships Membership[]
   events      AuditEvent[]
+  roles       OrganizationRole[]
 
   @@map("organizations")
+}
+
+model OrganizationRole {
+  id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String                   @map("organization_id") @db.Uuid
+  name           String                   @db.VarChar(80)
+  nameKey        String                   @map("name_key")
+  permissions    OrganizationPermission[]
+  createdAt      DateTime                 @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  memberships  Membership[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, nameKey])
+  @@map("organization_roles")
 }
 
 model Membership {
@@ -48,13 +72,16 @@ model Membership {
   role           MembershipRole @default(MEMBER)
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   revokedAt      DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  customRoleId   String?        @map("custom_role_id") @db.Uuid
 
-  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  customRole     OrganizationRole? @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   activeSessions Session[]
 
   @@id([userId, organizationId])
   @@index([organizationId, revokedAt])
+  @@index([organizationId, customRoleId])
   @@map("memberships")
 }
 
@@ -91,6 +118,7 @@ model AuditEvent {
   userId         String?  @map("user_id") @db.Uuid
   organizationId String?  @map("organization_id") @db.Uuid
   subjectUserId  String?  @map("subject_user_id") @db.Uuid
+  targetRoleId   String?  @map("target_role_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user         User?         @relation("AuditActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)

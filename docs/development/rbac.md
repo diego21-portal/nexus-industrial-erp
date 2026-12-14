@@ -1,0 +1,44 @@
+# Roles, permisos y aislamiento · v0.3.0
+
+Cada cuenta puede tener un rol distinto en cada organización. Al crear una empresa, la cuenta creadora conserva su membresía propietaria. Las membresías anteriores mantienen el acceso que tenían.
+
+| Capacidad | Propietario | Miembro básico | Rol con lectura | Rol con gestión |
+| --- | --- | --- | --- | --- |
+| Consultar su organización | Sí | Sí | Sí | Sí |
+| Ver la lista de miembros | Sí | — | Sí | Sí |
+| Incorporar una cuenta como miembro básico | Sí | — | — | Sí |
+| Revocar un miembro básico | Sí | — | — | Sí |
+| Revocar a un miembro con rol personalizado | Sí | — | — | — |
+| Crear, editar, asignar y eliminar roles | Sí | — | — | — |
+
+`MEMBERS_READ` permite consultar al equipo. `MEMBERS_MANAGE` incluye lectura y permite administrar membresías básicas. Cada miembro activo admite un rol personalizado. La membresía propietaria tiene un rol fijo. Al revocar una membresía se quita su rol personalizado. Un alta posterior vuelve como miembro básico.
+
+## Probar el cambio entre empresas
+
+1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).
+2. Creá dos organizaciones. Agregá la misma cuenta de operario en ambas.
+3. En una empresa asignale un rol de gestión de miembros. En la otra, asignale uno de lectura.
+4. Entrá como operario en otro perfil del navegador y alterná entre empresas. Al cambiar, el panel anterior se desmonta y cancela sus consultas. Cada panel muestra las acciones del contexto vigente.
+5. Con la sesión del operario abierta, reducí el rol de gestión a lectura desde el perfil propietario. La próxima petición de escritura en esa empresa será rechazada. Al actualizar, la interfaz recupera los permisos vigentes.
+
+## Contrato HTTP
+
+Estas rutas usan `/api/organizations/:organizationId` como base. Las mutaciones siguen el contrato de sesión y CSRF de la [guía de identidad](identity.md#contrato-http). El detalle de la organización incluye el rol básico, el rol personalizado y los permisos efectivos.
+
+| Operación | Respuesta |
+| --- | --- |
+| `GET /roles` | Lista de roles personalizados para el propietario. |
+| `POST /roles` | Crea un rol con `name` y `permissions`. |
+| `PUT /roles/:roleId` | Edita nombre y permisos. El cambio se aplica a sus miembros en la siguiente petición. |
+| `DELETE /roles/:roleId` | Elimina un rol sin asignaciones. Devuelve `409` si sigue en uso. |
+| `PUT /members/:userId/role` | Asigna un rol de la empresa mediante `roleId`. Con `null`, vuelve a miembro básico. |
+
+Un miembro sin el permiso necesario recibe `403`. Un recurso inexistente o ajeno recibe `404`. PostgreSQL usa una clave foránea compuesta para impedir asignar roles de otra empresa. Cada cambio de rol confirmado registra actor y organización en auditoría.
+
+## Compatibilidad al actualizar
+
+La migración agrega las tablas y columnas de roles. Las membresías previas conservan su rol básico y empiezan con el rol personalizado vacío. Si ya hay roles asignados, volver solo al binario de v0.2.0 impediría revocar esas membresías porque el flujo anterior no limpia la asignación. Para una instalación con datos persistentes, el plan de reversión debe contemplar el esquema y los datos.
+
+## Verificaciones
+
+Con el build listo y las migraciones aplicadas en un PostgreSQL descartable con ambos roles técnicos, ejecutá `pnpm --filter @nexus/api test:rbac` y `pnpm --filter @nexus/api test:rls` con `NEXUS_IDENTITY_TEST_DB=disposable` y las dos URLs de base de ese entorno. La CI corre ambos comandos después de probar la migración y el contrato de identidad. La decisión sobre la política de filas está en el [ADR 0004](../adr/0004-tenancy.md).

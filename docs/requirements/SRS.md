@@ -19,6 +19,8 @@ Los perfiles de demo agrupan permisos que concede una membresía. Administrar mi
 
 La ausencia de permiso deniega la acción. Los datos de otra organización se excluyen de búsquedas, totales, historial y documentos individuales. Las sesiones y los límites de confianza se detallan en [Seguridad](../security/security-strategy.md).
 
+En v0.3.0, el propietario conserva la administración de roles. Puede asignar, a un miembro vigente, un rol para leer el equipo o para gestionar miembros básicos de esa empresa. Se vuelve a comprobar el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
+
 ## 2. Materiales y cantidades
 
 - SKU y código de depósito se recortan y normalizan a mayúsculas antes de comprobar su unicidad en una organización. Los códigos vacíos son inválidos.

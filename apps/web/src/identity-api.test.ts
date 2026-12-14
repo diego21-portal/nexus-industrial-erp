@@ -4,7 +4,10 @@ import { createIdentityApi, hasStatus, IdentityRequestError, identityErrorMessag
 
 const account = { id: 'account', email: 'demo@example.test', displayName: 'Cuenta de prueba' };
 const session = { user: account, activeOrganizationId: null, csrfToken: 'authenticated-challenge' };
-const company = { id: 'company', name: 'Planta de prueba', role: 'OWNER' };
+const company = {
+  id: 'company', name: 'Planta de prueba', role: 'OWNER',
+  permissions: ['MEMBERS_READ', 'MEMBERS_MANAGE'], customRole: null,
+};
 
 function fixture(...responses: Response[]) {
   const calls: { path: string; init: RequestInit }[] = [];
@@ -93,4 +96,48 @@ test('conserva el código HTTP para tratar sesión expirada sin mostrar detalles
     assert.doesNotMatch(identityErrorMessage(error), /PostgreSQL/);
     return true;
   });
+});
+
+test('edita, asigna, quita y elimina roles dentro de la organización y con el CSRF actual', async () => {
+  const input = { name: 'Inspección', permissions: ['MEMBERS_READ'] as const };
+  const payload = { ...input, permissions: [...input.permissions] };
+  const customRole = { id: 'role/id', ...input };
+  const summary = { id: customRole.id, name: customRole.name };
+  const member = { userId: 'another/member', email: account.email, displayName: account.displayName, role: 'MEMBER' };
+  const { client, calls } = fixture(
+    Response.json([customRole]), Response.json(customRole), Response.json(customRole),
+    Response.json({ ...member, customRole: summary }), Response.json({ ...member, customRole: null }),
+    new Response(null, { status: 204 }),
+  );
+
+  assert.deepEqual(await client.getRoles('a/b'), [customRole]);
+  assert.deepEqual(await client.createRole('a/b', payload, 'rotated-token'), customRole);
+  assert.deepEqual(await client.updateRole('a/b', customRole.id, payload, 'rotated-token'), customRole);
+  assert.deepEqual(await client.setMemberRole('a/b', member.userId, customRole.id, 'rotated-token'), { ...member, customRole: summary });
+  assert.deepEqual(await client.setMemberRole('a/b', member.userId, null, 'rotated-token'), { ...member, customRole: null });
+  await client.deleteRole('a/b', customRole.id, 'rotated-token');
+
+  assert.deepEqual(calls.map(({ path, init }) => [path, init.method, init.cache]), [
+    ['/api/organizations/a%2Fb/roles', 'GET', 'no-store'],
+    ['/api/organizations/a%2Fb/roles', 'POST', 'no-store'],
+    ['/api/organizations/a%2Fb/roles/role%2Fid', 'PUT', 'no-store'],
+    ['/api/organizations/a%2Fb/members/another%2Fmember/role', 'PUT', 'no-store'],
+    ['/api/organizations/a%2Fb/members/another%2Fmember/role', 'PUT', 'no-store'],
+    ['/api/organizations/a%2Fb/roles/role%2Fid', 'DELETE', 'no-store'],
+  ]);
+  assert.ok(calls.slice(1).every(({ init }) => new Headers(init.headers).get('x-csrf-token') === 'rotated-token'));
+  assert.deepEqual(JSON.parse(String(calls[3]?.init.body)), { roleId: customRole.id });
+  assert.deepEqual(JSON.parse(String(calls[4]?.init.body)), { roleId: null });
+});
+
+test('rechaza permisos desconocidos o incompletos y conserva el conflicto de eliminación', async () => {
+  const { client } = fixture(
+    Response.json({ ...company, permissions: ['ALL'] }),
+    Response.json({ ...company, permissions: ['MEMBERS_MANAGE'] }),
+    new Response(null, { status: 409 }),
+  );
+  const isMalformed = (error: unknown) => error instanceof IdentityRequestError && error.status === 'protocol';
+  await assert.rejects(client.getOrganization(company.id), isMalformed);
+  await assert.rejects(client.getOrganization(company.id), isMalformed);
+  await assert.rejects(client.deleteRole(company.id, 'in-use', 'current'), (error) => hasStatus(error, 409));
 });

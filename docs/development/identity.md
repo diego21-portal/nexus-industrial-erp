@@ -23,7 +23,7 @@ Repetí con otro correo como `operario@example.invalid`. Iniciá sesión en [Nex
 4. Revocá la membresía en la primera empresa desde la cuenta gestora. En la sesión operaria, actualizá la pantalla. La primera empresa deja de aparecer y la segunda conserva su acceso.
 5. Cerrá sesión con el botón de la cuenta operaria. La sesión anterior queda invalidada en el servidor.
 
-La membresía propietaria se conserva durante la v0.2.0. Los roles configurables, los permisos de módulos de negocio y la evaluación de RLS forman parte de [v0.3.0](../roadmap.md).
+La membresía propietaria se conserva. Desde la v0.3.0, el propietario puede asignar un rol personalizado por organización a cada miembro activo. La [guía de roles y permisos](rbac.md) documenta el contrato, la delegación y el paso de verificación entre empresas.
 
 ## Contrato HTTP
 
