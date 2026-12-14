@@ -10,6 +10,8 @@
     "typecheck": "pnpm run db:generate && tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test",
     "test:identity": "node --test integration/identity.mjs",
+    "test:rbac": "node --test integration/rbac.mjs",
+    "test:rls": "node --test integration/rls.mjs",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm run build && pnpm start"
   },

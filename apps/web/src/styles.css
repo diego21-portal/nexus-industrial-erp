@@ -356,6 +356,7 @@ button[aria-disabled="true"] {
 
 .role-label {
   width: fit-content;
+  max-width: 100%;
   margin: 0;
   padding: 0.1875rem 0.5rem;
   border-radius: 0.375rem;
@@ -363,15 +364,16 @@ button[aria-disabled="true"] {
   background: #e8f0f0;
   font-size: 0.8125rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.members-panel {
+.access-panel {
   margin-block-start: 1.25rem;
   padding-block-start: 1.25rem;
   border-block-start: 1px solid #d4e0e3;
 }
 
-.members-panel h3 {
+.access-panel h3 {
   margin: 0 0 0.75rem;
   font-size: 1.125rem;
 }
@@ -387,24 +389,92 @@ button[aria-disabled="true"] {
   flex: 1 1 15rem;
 }
 
-.member-list {
+.member-list,
+.custom-role-list {
   margin-block: 1rem 0;
   padding: 0;
   list-style: none;
 }
 
-.member-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem 1rem;
+.member-list li,
+.custom-role-list li {
   padding-block: 0.75rem;
   border-block-start: 1px solid #d4e0e3;
 }
 
-.member-identity {
+.member-summary,
+.custom-role-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+}
+
+.member-identity,
+.custom-role-summary > div:first-child {
   flex: 1 1 14rem;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.custom-role-summary span {
+  display: block;
+  color: #4c616c;
+  font-size: 0.875rem;
+}
+
+.member-role-form {
+  max-width: 34rem;
+  margin-block-start: 0.75rem;
+}
+
+.create-role-panel {
+  max-width: 34rem;
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid #d4e0e3;
+}
+
+.create-role-panel h4 {
+  margin: 0;
+}
+
+.role-form {
+  max-width: 34rem;
+}
+
+.permission-options {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid #c8d6d9;
+  border-radius: 0.375rem;
+}
+
+.permission-options legend {
+  padding-inline: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.permission-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.permission-options input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: #165b4d;
+}
+
+.role-note {
+  margin: -0.5rem 0 0;
+  font-size: 0.875rem;
 }
 
 .diagnostics {

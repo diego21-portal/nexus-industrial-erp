@@ -1,9 +1,18 @@
 export type OrganizationRole = 'OWNER' | 'MEMBER';
+export const organizationPermissions = ['MEMBERS_READ', 'MEMBERS_MANAGE'] as const;
+export type OrganizationPermission = (typeof organizationPermissions)[number];
+
+type RoleSummary = { id: string; name: string };
+
+export type CustomRole = RoleSummary & { permissions: OrganizationPermission[] };
+export type RoleInput = Pick<CustomRole, 'name' | 'permissions'>;
 
 export type Organization = {
   id: string;
   name: string;
   role: OrganizationRole;
+  permissions: OrganizationPermission[];
+  customRole: RoleSummary | null;
 };
 
 type User = {
@@ -17,6 +26,7 @@ export type Member = {
   email: string;
   displayName: string;
   role: OrganizationRole;
+  customRole: RoleSummary | null;
 };
 
 export type Session = {
@@ -36,7 +46,7 @@ export class IdentityRequestError extends Error {
 
 type RequestOptions = {
   signal?: AbortSignal;
-  mutation?: { method: 'POST' | 'DELETE'; csrfToken: string; body?: object };
+  mutation?: { method: 'POST' | 'PUT' | 'DELETE'; csrfToken: string; body?: object };
 };
 
 function malformed(): never {
@@ -58,6 +68,25 @@ function role(value: unknown): OrganizationRole {
   return value === 'OWNER' || value === 'MEMBER' ? value : malformed();
 }
 
+function roleSummary(value: unknown): RoleSummary {
+  const data = record(value);
+  return { id: nonemptyText(data.id), name: nonemptyText(data.name) };
+}
+
+function permissions(value: unknown): OrganizationPermission[] {
+  const result = list(value, (entry) =>
+    entry === 'MEMBERS_READ' || entry === 'MEMBERS_MANAGE' ? entry : malformed(),
+  );
+  if (new Set(result).size !== result.length ||
+      (result.includes('MEMBERS_MANAGE') && !result.includes('MEMBERS_READ'))) malformed();
+  return result;
+}
+
+function customRole(value: unknown): CustomRole {
+  const data = record(value);
+  return { ...roleSummary(data), permissions: permissions(data.permissions) };
+}
+
 function session(value: unknown): Session {
   const data = record(value);
   const user = record(data.user);
@@ -70,7 +99,13 @@ function session(value: unknown): Session {
 
 function organization(value: unknown): Organization {
   const data = record(value);
-  return { id: nonemptyText(data.id), name: nonemptyText(data.name), role: role(data.role) };
+  return {
+    id: nonemptyText(data.id),
+    name: nonemptyText(data.name),
+    role: role(data.role),
+    permissions: permissions(data.permissions),
+    customRole: data.customRole === null ? null : roleSummary(data.customRole),
+  };
 }
 
 function member(value: unknown): Member {
@@ -80,6 +115,7 @@ function member(value: unknown): Member {
     email: nonemptyText(data.email),
     displayName: nonemptyText(data.displayName),
     role: role(data.role),
+    customRole: data.customRole === null ? null : roleSummary(data.customRole),
   };
 }
 
@@ -94,6 +130,9 @@ function empty(value: unknown): void {
 const organizationsPath = '/api/organizations';
 const organizationPath = (id: string) => `${organizationsPath}/${encodeURIComponent(id)}`;
 const membersPath = (id: string) => `${organizationPath(id)}/members`;
+const memberPath = (id: string, userId: string) => `${membersPath(id)}/${encodeURIComponent(userId)}`;
+const rolesPath = (id: string) => `${organizationPath(id)}/roles`;
+const rolePath = (id: string, roleId: string) => `${rolesPath(id)}/${encodeURIComponent(roleId)}`;
 
 export function createIdentityApi(fetchRequest: typeof fetch = fetch) {
   async function request<T>(
@@ -136,33 +175,48 @@ export function createIdentityApi(fetchRequest: typeof fetch = fetch) {
     return decode(data);
   }
 
-  function post<T>(path: string, body: object | undefined, csrfToken: string, decode: (value: unknown) => T) {
-    return request(path, decode, { mutation: { method: 'POST', body, csrfToken } });
+  function change<T>(
+    path: string,
+    method: 'POST' | 'PUT' | 'DELETE',
+    body: object | undefined,
+    csrfToken: string,
+    decode: (value: unknown) => T,
+    signal?: AbortSignal,
+  ) {
+    return request(path, decode, { mutation: { method, body, csrfToken }, signal });
   }
 
   return {
     getSession: (signal?: AbortSignal) => request('/api/auth/session', session, { signal }),
     async login(email: string, password: string) {
       const token = await request('/api/auth/csrf', (value) => nonemptyText(record(value).csrfToken));
-      return post('/api/auth/login', { email, password }, token, session);
+      return change('/api/auth/login', 'POST', { email, password }, token, session);
     },
-    logout: (token: string) => post('/api/auth/logout', undefined, token, empty),
+    logout: (token: string) => change('/api/auth/logout', 'POST', undefined, token, empty),
     selectOrganization: (organizationId: string, token: string) =>
-      post('/api/auth/organization', { organizationId }, token, session),
+      change('/api/auth/organization', 'POST', { organizationId }, token, session),
     getOrganizations: (signal?: AbortSignal) =>
       request(organizationsPath, (value) => list(value, organization), { signal }),
     createOrganization: (name: string, token: string) =>
-      post(organizationsPath, { name }, token, organization),
+      change(organizationsPath, 'POST', { name }, token, organization),
     getOrganization: (id: string, signal?: AbortSignal) =>
       request(organizationPath(id), organization, { signal }),
     getMembers: (id: string, signal?: AbortSignal) =>
       request(membersPath(id), (value) => list(value, member), { signal }),
-    addMember: (id: string, email: string, token: string) =>
-      post(membersPath(id), { email }, token, member),
-    revokeMember: (id: string, userId: string, token: string) =>
-      request(`${membersPath(id)}/${encodeURIComponent(userId)}`, empty, {
-        mutation: { method: 'DELETE', csrfToken: token },
-      }),
+    addMember: (id: string, email: string, token: string, signal?: AbortSignal) =>
+      change(membersPath(id), 'POST', { email }, token, member, signal),
+    revokeMember: (id: string, userId: string, token: string, signal?: AbortSignal) =>
+      change(memberPath(id, userId), 'DELETE', undefined, token, empty, signal),
+    setMemberRole: (id: string, userId: string, roleId: string | null, token: string, signal?: AbortSignal) =>
+      change(`${memberPath(id, userId)}/role`, 'PUT', { roleId }, token, member, signal),
+    getRoles: (id: string, signal?: AbortSignal) =>
+      request(rolesPath(id), (value) => list(value, customRole), { signal }),
+    createRole: (id: string, input: RoleInput, token: string, signal?: AbortSignal) =>
+      change(rolesPath(id), 'POST', input, token, customRole, signal),
+    updateRole: (id: string, roleId: string, input: RoleInput, token: string, signal?: AbortSignal) =>
+      change(rolePath(id, roleId), 'PUT', input, token, customRole, signal),
+    deleteRole: (id: string, roleId: string, token: string, signal?: AbortSignal) =>
+      change(rolePath(id, roleId), 'DELETE', undefined, token, empty, signal),
   };
 }
 

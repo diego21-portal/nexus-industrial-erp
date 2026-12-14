@@ -10,19 +10,24 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service.js';
+import { organizationPermissions } from './organization-permissions.js';
 import { OrganizationsService } from './organizations.service.js';
 
-function textField(body: unknown, key: 'name' | 'email'): string {
+function fields(body: unknown, ...keys: string[]): Record<string, unknown> {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw new BadRequestException('Se esperaba un objeto JSON.');
   }
-  if (!Object.hasOwn(body, key) || Object.keys(body).length !== 1) {
-    throw new BadRequestException(`Enviá únicamente el campo ${key}.`);
+  if (Object.keys(body).length !== keys.length || !keys.every((key) => Object.hasOwn(body, key))) {
+    throw new BadRequestException(`Enviá únicamente los campos requeridos (${keys.join(', ')}).`);
   }
-  const field = (body as Record<string, unknown>)[key];
+  return body as Record<string, unknown>;
+}
+
+function textField(field: unknown, key: 'name' | 'email'): string {
   if (typeof field !== 'string') {
     throw new BadRequestException(`El campo ${key} debe ser texto.`);
   }
@@ -30,7 +35,7 @@ function textField(body: unknown, key: 'name' | 'email'): string {
 }
 
 function organizationName(body: unknown): string {
-  const name = textField(body, 'name');
+  const name = textField(fields(body, 'name').name, 'name');
   if (!name || name.length > 120 || /\p{Cc}/u.test(name)) {
     throw new BadRequestException('El nombre debe tener entre 1 y 120 caracteres, sin controles.');
   }
@@ -38,11 +43,39 @@ function organizationName(body: unknown): string {
 }
 
 function memberEmail(body: unknown): string {
-  const email = textField(body, 'email').toLowerCase();
+  const email = textField(fields(body, 'email').email, 'email').toLowerCase();
   if (email.length > 254 || !/^[^@\s\p{Cc}]+@[^@\s\p{Cc}]+\.[^@\s\p{Cc}]+$/u.test(email)) {
     throw new BadRequestException('Ingresá un correo electrónico válido.');
   }
   return email;
+}
+
+function roleDefinition(body: unknown) {
+  const input = fields(body, 'name', 'permissions');
+  const name = textField(input.name, 'name');
+  if (!name || name.length > 80 || /\p{Cc}/u.test(name)) {
+    throw new BadRequestException('El nombre del rol debe tener entre 1 y 80 caracteres, sin controles.');
+  }
+  const requested = input.permissions;
+  if (!Array.isArray(requested) || requested.length === 0 || requested.length > organizationPermissions.length
+    || new Set(requested).size !== requested.length
+    || !requested.every((value: unknown) => organizationPermissions.some((permission) => permission === value))) {
+    throw new BadRequestException('Enviá al menos un permiso válido, sin repetirlo.');
+  }
+  const permissions = organizationPermissions.filter((permission) =>
+    requested.includes(permission) || (permission === 'MEMBERS_READ' && requested.includes('MEMBERS_MANAGE')),
+  );
+  return { name, permissions };
+}
+
+function assignedRoleId(body: unknown): string | null {
+  const { roleId } = fields(body, 'roleId');
+  if (roleId === null) return null;
+  if (typeof roleId !== 'string' || roleId.length !== 36
+    || !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(roleId)) {
+    throw new BadRequestException('El rol debe identificarse con un UUID o ser nulo.');
+  }
+  return roleId.toLowerCase();
 }
 
 @Controller('api/organizations')
@@ -107,5 +140,62 @@ export class OrganizationsController {
   ): Promise<void> {
     const { userId } = await this.auth.requireMutation(request);
     await this.organizations.revokeMember(userId, organizationId, subjectUserId);
+  }
+
+  @Get(':organizationId/roles')
+  @Header('Cache-Control', 'no-store')
+  async listRoles(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+  ) {
+    const { userId } = await this.auth.requireSession(request);
+    return this.organizations.listRoles(userId, organizationId);
+  }
+
+  @Post(':organizationId/roles')
+  @Header('Cache-Control', 'no-store')
+  async createRole(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Body() body: unknown,
+  ) {
+    const { userId } = await this.auth.requireMutation(request);
+    return this.organizations.createRole(userId, organizationId, roleDefinition(body));
+  }
+
+  @Put(':organizationId/roles/:roleId')
+  @Header('Cache-Control', 'no-store')
+  async editRole(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+    @Body() body: unknown,
+  ) {
+    const { userId } = await this.auth.requireMutation(request);
+    return this.organizations.editRole(userId, organizationId, roleId, roleDefinition(body));
+  }
+
+  @Delete(':organizationId/roles/:roleId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  async deleteRole(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('roleId', ParseUUIDPipe) roleId: string,
+  ): Promise<void> {
+    const { userId } = await this.auth.requireMutation(request);
+    await this.organizations.deleteRole(userId, organizationId, roleId);
+  }
+
+  @Put(':organizationId/members/:userId/role')
+  @Header('Cache-Control', 'no-store')
+  async assignRole(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('userId', ParseUUIDPipe) subjectUserId: string,
+    @Body() body: unknown,
+  ) {
+    const { userId } = await this.auth.requireMutation(request);
+    return this.organizations.assignRole(userId, organizationId, subjectUserId, assignedRoleId(body));
   }
 }
