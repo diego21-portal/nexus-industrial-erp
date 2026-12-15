@@ -1,4 +1,4 @@
-# Roles, permisos y aislamiento · v0.3.0
+# Roles, permisos y aislamiento
 
 Cada cuenta puede tener un rol distinto en cada organización. Al crear una empresa, la cuenta creadora conserva su membresía propietaria. Las membresías anteriores mantienen el acceso que tenían.
 
@@ -12,6 +12,8 @@ Cada cuenta puede tener un rol distinto en cada organización. Al crear una empr
 | Crear, editar, asignar y eliminar roles | Sí | — | — | — |
 
 `MEMBERS_READ` permite consultar al equipo. `MEMBERS_MANAGE` incluye lectura y permite administrar membresías básicas. Cada miembro activo admite un rol personalizado. La membresía propietaria tiene un rol fijo. Al revocar una membresía se quita su rol personalizado. Un alta posterior vuelve como miembro básico.
+
+`INVENTORY_READ` permite consultar materiales, depósitos, saldos y Kardex. `INVENTORY_MANAGE` incluye la lectura de inventario y permite registrar materiales, depósitos y movimientos. El propietario tiene ambos permisos y puede incorporarlos a roles personalizados. [Guía de inventario](inventory.md).
 
 ## Probar el cambio entre empresas
 

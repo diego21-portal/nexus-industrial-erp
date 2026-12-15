@@ -1,6 +1,6 @@
 # ADR 0004 · Aislamiento entre organizaciones
 
-**Estado** · Autorización por organización adoptada para v0.3.0. RLS se evalúa en una prueba separada.
+**Estado** · Autorización por organización adoptada desde v0.3.0. RLS se evalúa en una prueba separada.
 
 ## Contexto y alternativas
 
@@ -22,4 +22,4 @@ Las claves compuestas impiden referencias cruzadas. El aislamiento de lecturas d
 
 **Resultado local.** En PostgreSQL 18.1 con Prisma 7.10.1 se verificó aislamiento de lecturas y escrituras, reutilización después de commit y rollback y dos transacciones en paralelo. Cinco consultas sintéticas promediaron 2,5 ms con filtro explícito y 6,4 ms al sumar la política y la llamada a `set_config`. Estas muestras sirven para comprobar el recorrido. Son insuficientes para estimar el coste con carga de producción.
 
-**Aplicación en esta versión.** La v0.3.0 usa autorización en API y claves compuestas. RLS queda en la prueba técnica. Antes de activar políticas en tablas de negocio, hay que definir qué consultas operan en una empresa y cuáles resuelven identidad o enumeran membresías. La prueba aislada guía esa decisión para los módulos siguientes. [Guía de roles y permisos](../development/rbac.md) · [Estrategia de seguridad](../security/security-strategy.md).
+Inventario v0.4.0 aplica autorización en la API y usa claves compuestas y privilegios mínimos en PostgreSQL. Cada operación resuelve la membresía y consulta las filas de la empresa en la transacción correspondiente, incluso cuando recupera un resultado idempotente. El filtrado de lecturas queda a cargo de la API. La cobertura de aislamiento verifica este contrato contra PostgreSQL. RLS sigue en la prueba técnica hasta que las consultas de negocio compartan un mecanismo de contexto local a la transacción con la integración de compras y órdenes de trabajo. [Guía de roles y permisos](../development/rbac.md) · [Guía de inventario](../development/inventory.md) · [Estrategia de seguridad](../security/security-strategy.md).

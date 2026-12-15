@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { Prisma, type MembershipRole, type OrganizationPermission } from '../generated/prisma/client.js';
-import { organizationPermissions } from './organization-permissions.js';
+import { effectiveOrganizationPermissions } from './organization-permissions.js';
 
 const organizationFields = { id: true, name: true } as const;
 const memberFields = { id: true, email: true, displayName: true } as const;
@@ -26,16 +26,17 @@ interface MembershipAccess {
   customRole: (RoleDefinition & { id: string }) | null;
 }
 
-function permissionList({ role, customRole }: MembershipAccess): readonly OrganizationPermission[] {
-  return role === 'OWNER' ? organizationPermissions : customRole?.permissions ?? [];
-}
-
 function roleSummary(role: MembershipAccess['customRole']) {
   return role ? { id: role.id, name: role.name } : null;
 }
 
 function organizationResponse(organization: { id: string; name: string }, access: MembershipAccess) {
-  return { ...organization, role: access.role, permissions: permissionList(access), customRole: roleSummary(access.customRole) };
+  return {
+    ...organization,
+    role: access.role,
+    permissions: effectiveOrganizationPermissions(access),
+    customRole: roleSummary(access.customRole),
+  };
 }
 
 function memberResponse({ id, email, displayName }: MemberAccount, access: MembershipAccess) {
@@ -298,7 +299,7 @@ export class OrganizationsService {
     permission: OrganizationPermission,
   ) {
     const membership = await this.requireMembership(client, userId, organizationId);
-    if (!permissionList(membership).includes(permission)) {
+    if (!effectiveOrganizationPermissions(membership).includes(permission)) {
       throw new ForbiddenException('Tu membresía no tiene permiso para esta operación.');
     }
     return membership;

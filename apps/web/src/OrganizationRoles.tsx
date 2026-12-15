@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { permissionGroups } from './identity-api';
 import type { CustomRole, OrganizationPermission, RoleInput } from './identity-api';
 
 const permissionNames: Record<OrganizationPermission, string> = {
   MEMBERS_READ: 'Ver miembros',
   MEMBERS_MANAGE: 'Gestionar miembros',
+  INVENTORY_READ: 'Ver inventario',
+  INVENTORY_MANAGE: 'Gestionar inventario',
 };
 
 type RoleFormProps = {
@@ -16,8 +19,7 @@ type RoleFormProps = {
 
 function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
   const input = useRef<HTMLInputElement>(null);
-  const [read, setRead] = useState(role?.permissions.includes('MEMBERS_READ') ?? false);
-  const [manage, setManage] = useState(role?.permissions.includes('MEMBERS_MANAGE') ?? false);
+  const [selected, setSelected] = useState<OrganizationPermission[]>(role?.permissions ?? []);
   const [error, setError] = useState('');
 
   const editing = role !== undefined;
@@ -30,9 +32,10 @@ function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
     if (busy) return;
     const form = event.currentTarget;
     const name = String(new FormData(form).get('name') ?? '').trim();
-    const permissions: OrganizationPermission[] = [];
-    if (read || manage) permissions.push('MEMBERS_READ');
-    if (manage) permissions.push('MEMBERS_MANAGE');
+    const permissions = permissionGroups.flatMap(({ read, manage }) => {
+      if (selected.includes(manage)) return [read, manage];
+      return selected.includes(read) ? [read] : [];
+    });
     if (!name || permissions.length === 0) {
       setError('Ingresá un nombre y seleccioná al menos un permiso.');
       return;
@@ -40,9 +43,12 @@ function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
     setError('');
     if (await onSave({ name, permissions }) && !editing) {
       form.reset();
-      setRead(false);
-      setManage(false);
+      setSelected([]);
     }
+  }
+
+  function toggle(permission: OrganizationPermission, checked: boolean) {
+    setSelected((current) => checked ? [...current, permission] : current.filter((entry) => entry !== permission));
   }
 
   return (
@@ -53,16 +59,28 @@ function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
       </label>
       <fieldset className="permission-options" disabled={busy}>
         <legend>Permisos</legend>
-        <label>
-          <input type="checkbox" checked={read || manage} disabled={manage} onChange={(event) => setRead(event.currentTarget.checked)} />
-          <span>{permissionNames.MEMBERS_READ}</span>
-        </label>
-        <label>
-          <input type="checkbox" checked={manage} onChange={(event) => setManage(event.currentTarget.checked)} />
-          <span>{permissionNames.MEMBERS_MANAGE}</span>
-        </label>
+        {permissionGroups.map(({ read, manage }) => {
+          const managing = selected.includes(manage);
+          return (
+            <div className="permission-group" key={read}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(read) || managing}
+                  disabled={managing}
+                  onChange={(event) => toggle(read, event.currentTarget.checked)}
+                />
+                <span>{permissionNames[read]}</span>
+              </label>
+              <label>
+                <input type="checkbox" checked={managing} onChange={(event) => toggle(manage, event.currentTarget.checked)} />
+                <span>{permissionNames[manage]}</span>
+              </label>
+            </div>
+          );
+        })}
       </fieldset>
-      <p className="muted role-note">Gestionar miembros incluye ver la lista y agregar o revocar miembros básicos.</p>
+      <p className="muted role-note">Gestionar miembros o inventario incluye el permiso de lectura correspondiente.</p>
       {error && <p className="feedback feedback--error" role="alert">{error}</p>}
       <div className="action-row">
         <button type="submit" disabled={busy}>{editing ? 'Guardar cambios' : 'Crear rol'}</button>

@@ -63,7 +63,9 @@ function roleDefinition(body: unknown) {
     throw new BadRequestException('Enviá al menos un permiso válido, sin repetirlo.');
   }
   const permissions = organizationPermissions.filter((permission) =>
-    requested.includes(permission) || (permission === 'MEMBERS_READ' && requested.includes('MEMBERS_MANAGE')),
+    requested.includes(permission)
+      || (permission === 'MEMBERS_READ' && requested.includes('MEMBERS_MANAGE'))
+      || (permission === 'INVENTORY_READ' && requested.includes('INVENTORY_MANAGE')),
   );
   return { name, permissions };
 }

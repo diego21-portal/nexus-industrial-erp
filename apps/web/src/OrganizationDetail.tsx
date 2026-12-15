@@ -4,6 +4,7 @@ import { hasStatus, identityApi, identityErrorMessage } from './identity-api';
 import type { CustomRole, Member, RoleInput } from './identity-api';
 import { canManageMembers, canReadMembers, canRevokeMember, loadOrganizationAccess, membershipLabel } from './organization-access';
 import type { OrganizationAccess } from './organization-access';
+import { OrganizationInventory } from './OrganizationInventory';
 import { OrganizationRoles } from './OrganizationRoles';
 
 type Scope = { kind: 'loading' } | { kind: 'ready'; data: OrganizationAccess } | { kind: 'failed'; error: string };
@@ -209,6 +210,17 @@ export function OrganizationDetail({
         <>
           <p className="role-label">{membershipLabel(data.organization)}</p>
           {feedback && <p className={`feedback feedback--${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
+          {data.organization.permissions.includes('INVENTORY_READ') && (
+            <OrganizationInventory
+              organizationId={organizationId}
+              csrfToken={csrfToken}
+              busy={busy}
+              canManage={data.organization.permissions.includes('INVENTORY_MANAGE')}
+              startAction={startAccessAction}
+              finishAction={finishAccessAction}
+              onSessionExpired={onSessionExpired}
+            />
+          )}
           {canReadMembers(data.organization) && (
             <section className="access-panel" aria-labelledby="organization-members-title">
               <h3 id="organization-members-title" ref={membersHeading} tabIndex={-1}>Miembros</h3>
