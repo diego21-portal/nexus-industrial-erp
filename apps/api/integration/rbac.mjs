@@ -40,7 +40,7 @@ test('RBAC por membresía y aislamiento entre organizaciones en PostgreSQL', { t
   const memberB = pathB + '/members/' + operator.id;
   const traineeA = pathA + '/members/' + trainee.id;
 
-  assert.deepEqual(north.permissions, managerPermissions);
+  assert.deepEqual(north.permissions, [...managerPermissions, 'INVENTORY_READ', 'INVENTORY_MANAGE']);
   assert.equal(north.customRole, null);
   await write(a, 'POST', pathA + '/members', { email: operator.email }, 201, 'incorporar miembro en A');
   await write(b, 'POST', pathB + '/members', { email: operator.email }, 201, 'incorporar miembro en B');

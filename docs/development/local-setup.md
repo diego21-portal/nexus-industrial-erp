@@ -32,7 +32,7 @@ El workspace permite los scripts de instalación de Prisma y sus motores para la
 2. En otra terminal, ejecutá `pnpm dev:web`. Vite recarga cambios en la web. Su proxy reenvía `/api/`, `/health/live` y `/health/ready` a la API local, con el mismo `API_PORT`.
 3. Abrí [Nexus local](http://127.0.0.1:5173). La vista de estado indica la conectividad. Para entrar al sistema, [creá una cuenta de demo](identity.md#provisionar-cuentas-locales).
 
-La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes de identidad y roles sin recrear el volumen. Al actualizar desde v0.2.0, los usuarios y las membresías existentes conservan su rol básico y quedan disponibles para asignarles un rol personalizado. Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
+La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes de identidad, roles e inventario sin recrear el volumen. Al actualizar a v0.4.0, los roles personalizados conservan sus permisos. El propietario puede conceder acceso al inventario a cada miembro. Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
 
 Para detener el entorno, interrumpí ambos procesos de Node y ejecutá `docker compose stop db`. El volumen conserva el estado.
 
@@ -59,4 +59,4 @@ pnpm test
 pnpm build
 ```
 
-Las pruebas del workspace cubren el contrato HTTP y los clientes web. La CI agrega una prueba que arranca PostgreSQL real, aplica las migraciones, verifica sesiones y autorización por organización, y ejecuta la prueba aislada de RLS. [Workflow del repositorio](../../.github/workflows/ci.yml).
+Las pruebas del workspace cubren el contrato HTTP y los clientes web. La CI arranca PostgreSQL real, aplica las migraciones y comprueba sesiones, autorización por organización, conciliación y concurrencia de inventario y la prueba aislada de RLS. [Workflow del repositorio](../../.github/workflows/ci.yml).

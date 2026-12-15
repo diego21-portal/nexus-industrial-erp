@@ -6,7 +6,7 @@ const account = { id: 'account', email: 'demo@example.test', displayName: 'Cuent
 const session = { user: account, activeOrganizationId: null, csrfToken: 'authenticated-challenge' };
 const company = {
   id: 'company', name: 'Planta de prueba', role: 'OWNER',
-  permissions: ['MEMBERS_READ', 'MEMBERS_MANAGE'], customRole: null,
+  permissions: ['MEMBERS_READ', 'MEMBERS_MANAGE', 'INVENTORY_READ', 'INVENTORY_MANAGE'], customRole: null,
 };
 
 function fixture(...responses: Response[]) {
@@ -134,9 +134,11 @@ test('rechaza permisos desconocidos o incompletos y conserva el conflicto de eli
   const { client } = fixture(
     Response.json({ ...company, permissions: ['ALL'] }),
     Response.json({ ...company, permissions: ['MEMBERS_MANAGE'] }),
+    Response.json({ ...company, permissions: ['MEMBERS_READ', 'INVENTORY_MANAGE'] }),
     new Response(null, { status: 409 }),
   );
   const isMalformed = (error: unknown) => error instanceof IdentityRequestError && error.status === 'protocol';
+  await assert.rejects(client.getOrganization(company.id), isMalformed);
   await assert.rejects(client.getOrganization(company.id), isMalformed);
   await assert.rejects(client.getOrganization(company.id), isMalformed);
   await assert.rejects(client.deleteRole(company.id, 'in-use', 'current'), (error) => hasStatus(error, 409));
