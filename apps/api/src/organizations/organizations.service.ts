@@ -128,6 +128,7 @@ export class OrganizationsService {
           skipDuplicates: true,
         });
       if (changed.count !== 1) throw new ConflictException('La membresía cambió. Volvé a intentar.');
+      if (existing) await transaction.purchaseApprovalLimit.deleteMany({ where: key });
       await transaction.auditEvent.createMany({
         data: { kind: 'MEMBERSHIP_GRANTED', userId, organizationId, subjectUserId: account.id },
       });
@@ -159,6 +160,7 @@ export class OrganizationsService {
       if (changed.count !== 1) {
         throw new ConflictException('La membresía cambió. Volvé a intentar.');
       }
+      await transaction.purchaseApprovalLimit.deleteMany({ where: key });
       await transaction.auditEvent.createMany({
         data: { kind: 'MEMBERSHIP_REVOKED', userId, organizationId, subjectUserId, targetRoleId: existing.customRoleId },
       });

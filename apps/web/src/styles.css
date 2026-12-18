@@ -486,6 +486,83 @@ button[aria-disabled="true"] {
   border-block-end: 0;
 }
 
+.purchases-panel,
+.purchase-orders,
+.purchase-detail,
+.purchase-fieldset {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.purchases-panel h4,
+.purchases-panel h5,
+.purchase-history p {
+  margin: 0;
+}
+
+.purchase-fieldset,
+.purchase-line {
+  margin: 0;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--border, #d6dee8);
+  border-radius: 0.5rem;
+}
+
+.purchase-fieldset legend,
+.purchase-line legend {
+  padding-inline: 0.25rem;
+  font-weight: 650;
+}
+
+.purchase-fields,
+.purchase-line {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  align-items: end;
+}
+
+.purchase-detail {
+  border-top: 1px solid var(--border, #d6dee8);
+  padding-top: 0.85rem;
+}
+
+.purchase-detail h4:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.purchase-history {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.purchase-history > li {
+  display: grid;
+  gap: 0.3rem;
+  border: 1px solid var(--border, #d6dee8);
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  overflow-wrap: anywhere;
+}
+
+.purchase-order-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.purchase-order-list span {
+  display: block;
+}
+
 .inventory-table .quantity-cell {
   text-align: end;
   white-space: nowrap;

@@ -3,10 +3,11 @@ export { hasStatus, IdentityRequestError, identityErrorMessage } from './api-cli
 
 export type OrganizationRole = 'OWNER' | 'MEMBER';
 export const permissionGroups = [
-  { read: 'MEMBERS_READ', manage: 'MEMBERS_MANAGE' },
-  { read: 'INVENTORY_READ', manage: 'INVENTORY_MANAGE' },
+  { read: 'MEMBERS_READ', actions: ['MEMBERS_MANAGE'] },
+  { read: 'INVENTORY_READ', actions: ['INVENTORY_MANAGE'] },
+  { read: 'PURCHASES_READ', actions: ['PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE'] },
 ] as const;
-export const organizationPermissions = permissionGroups.flatMap(({ read, manage }) => [read, manage]);
+export const organizationPermissions = permissionGroups.flatMap(({ read, actions }) => [read, ...actions]);
 export type OrganizationPermission = (typeof organizationPermissions)[number];
 
 type RoleSummary = { id: string; name: string };
@@ -54,7 +55,7 @@ function roleSummary(value: unknown): RoleSummary {
 function permissions(value: unknown): OrganizationPermission[] {
   const result = list(value, (entry) => organizationPermissions.find((permission) => permission === entry) ?? malformed());
   if (new Set(result).size !== result.length ||
-      permissionGroups.some(({ read, manage }) => result.includes(manage) && !result.includes(read))) malformed();
+      permissionGroups.some(({ read, actions }) => actions.some((action) => result.includes(action)) && !result.includes(read))) malformed();
   return result;
 }
 

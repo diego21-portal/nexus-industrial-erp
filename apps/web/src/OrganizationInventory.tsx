@@ -13,6 +13,7 @@ type Feedback = { kind: 'notice' | 'error'; message: string };
 type InventoryProps = {
   organizationId: string;
   csrfToken: string;
+  revision: number;
   busy: boolean;
   canManage: boolean;
   startAction: () => boolean;
@@ -292,7 +293,7 @@ function InventoryRecords({ materials, warehouses, balances, movements }: Invent
 }
 
 export function OrganizationInventory({
-  organizationId, csrfToken, canManage, busy, startAction, finishAction, onSessionExpired,
+  organizationId, csrfToken, revision, canManage, busy, startAction, finishAction, onSessionExpired,
 }: InventoryProps) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [feedback, setFeedback] = useState<Feedback>();
@@ -317,7 +318,7 @@ export function OrganizationInventory({
       controller.abort();
       lifetime.current = null;
     };
-  }, [readInventory]);
+  }, [readInventory, revision]);
 
   async function refresh() {
     const controller = lifetime.current;
