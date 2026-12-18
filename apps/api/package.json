@@ -12,6 +12,7 @@
     "test:identity": "node --test integration/identity.mjs",
     "test:rbac": "node --test integration/rbac.mjs",
     "test:inventory": "node --test integration/inventory.mjs",
+    "test:purchases": "node --test integration/purchases.mjs",
     "test:rls": "node --test integration/rls.mjs",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm run build && pnpm start"

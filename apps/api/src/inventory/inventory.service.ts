@@ -138,6 +138,30 @@ export class InventoryService {
     return this.applyMovement(actorUserId, organizationId, settleCommand('RELEASE', input));
   }
 
+  async receivePurchaseLine(
+    transaction: Prisma.TransactionClient,
+    key: StockKey,
+    actorUserId: string,
+    line: { quantity: string; reason: string; requestId: string },
+  ): Promise<StockMovement> {
+    const command = manualMovementInput({
+      materialId: key.materialId,
+      warehouseId: key.warehouseId,
+      kind: 'IN',
+      ...line,
+    });
+    const { isDivisible } = await this.stockPosition(transaction, key.organizationId, command);
+    this.requireDivisibleQuantity(isDivisible, command.amount);
+    await this.lockBalance(transaction, key, true);
+    return this.commitMovement(transaction, key, actorUserId, command, null);
+  }
+
+  private requireDivisibleQuantity(isDivisible: boolean, amount: Prisma.Decimal) {
+    if (!isDivisible && !amount.isInteger()) {
+      throw new BadRequestException('La unidad de este material solo admite cantidades enteras.');
+    }
+  }
+
   private async withAccess<T>(
     actorUserId: string,
     organizationId: string,
@@ -188,42 +212,9 @@ export class InventoryService {
         const balanceExists = await this.lockBalance(transaction, key, command.kind === 'IN');
         const replay = await this.findReplay(transaction, actorUserId, organizationId, command);
         if (replay) return replay;
-        if (!isDivisible && !command.amount.isInteger()) {
-          throw new BadRequestException('La unidad de este material solo admite cantidades enteras.');
-        }
+        this.requireDivisibleQuantity(isDivisible, command.amount);
         if (!balanceExists) throw new ConflictException('El stock disponible es insuficiente para esta operación.');
-        if (reservationId !== null) {
-          const changed = await transaction.stockReservation.updateMany({
-            where: { ...key, id: reservationId, remaining: { gte: command.amount } },
-            data: { remaining: { decrement: command.amount } },
-          });
-          if (changed.count !== 1) throw new ConflictException('La cantidad supera el remanente de la reserva.');
-        }
-
-        const { physical, reserved } = movementEffects[command.kind];
-        const physicalDelta = command.amount.mul(physical);
-        const reservedDelta = command.amount.mul(reserved);
-        await this.applyBalance(transaction, key, physicalDelta, reservedDelta);
-
-        const reservation = command.kind === 'RESERVE'
-          ? await transaction.stockReservation.create({
-            data: { ...key, quantity: command.amount, remaining: command.amount },
-            select: { id: true },
-          })
-          : null;
-        return transaction.stockMovement.create({
-          data: {
-            ...key,
-            actorUserId,
-            kind: command.kind,
-            quantity: command.amount,
-            physicalDelta,
-            reservedDelta,
-            reason: command.reason,
-            requestId: command.requestId,
-            reservationId: reservation?.id ?? reservationId,
-          },
-        });
+        return this.commitMovement(transaction, key, actorUserId, command, reservationId);
       });
       return movementResponse(movement);
     } catch (error) {
@@ -236,6 +227,47 @@ export class InventoryService {
       if (!replay) throw error;
       return movementResponse(replay);
     }
+  }
+
+  private async commitMovement(
+    transaction: Prisma.TransactionClient,
+    key: StockKey,
+    actorUserId: string,
+    command: StockCommand,
+    reservationId: string | null,
+  ) {
+    if (reservationId !== null) {
+      const changed = await transaction.stockReservation.updateMany({
+        where: { ...key, id: reservationId, remaining: { gte: command.amount } },
+        data: { remaining: { decrement: command.amount } },
+      });
+      if (changed.count !== 1) throw new ConflictException('La cantidad supera el remanente de la reserva.');
+    }
+
+    const { physical, reserved } = movementEffects[command.kind];
+    const physicalDelta = command.amount.mul(physical);
+    const reservedDelta = command.amount.mul(reserved);
+    await this.applyBalance(transaction, key, physicalDelta, reservedDelta);
+
+    const reservation = command.kind === 'RESERVE'
+      ? await transaction.stockReservation.create({
+        data: { ...key, quantity: command.amount, remaining: command.amount },
+        select: { id: true },
+      })
+      : null;
+    return transaction.stockMovement.create({
+      data: {
+        ...key,
+        actorUserId,
+        kind: command.kind,
+        quantity: command.amount,
+        physicalDelta,
+        reservedDelta,
+        reason: command.reason,
+        requestId: command.requestId,
+        reservationId: reservation?.id ?? reservationId,
+      },
+    });
   }
 
   private async stockPosition(transaction: Prisma.TransactionClient, organizationId: string, command: StockCommand) {

@@ -15,6 +15,8 @@ Cada cuenta puede tener un rol distinto en cada organización. Al crear una empr
 
 `INVENTORY_READ` permite consultar materiales, depósitos, saldos y Kardex. `INVENTORY_MANAGE` incluye la lectura de inventario y permite registrar materiales, depósitos y movimientos. El propietario tiene ambos permisos y puede incorporarlos a roles personalizados. [Guía de inventario](inventory.md).
 
+`PURCHASES_READ` permite consultar proveedores, órdenes y el catálogo necesario para comprar. `PURCHASES_MANAGE` habilita proveedores, borradores y envíos. `PURCHASES_APPROVE` habilita decisiones de supervisión, sujetas al límite configurado para la persona. `PURCHASES_RECEIVE` permite registrar recepciones. Cada permiso de escritura habilita también la lectura de compras. El propietario configura los límites por persona. La revocación de una membresía también retira su límite. [Guía de compras](purchases.md).
+
 ## Probar el cambio entre empresas
 
 1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).

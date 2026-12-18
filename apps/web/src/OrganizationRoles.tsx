@@ -8,6 +8,10 @@ const permissionNames: Record<OrganizationPermission, string> = {
   MEMBERS_MANAGE: 'Gestionar miembros',
   INVENTORY_READ: 'Ver inventario',
   INVENTORY_MANAGE: 'Gestionar inventario',
+  PURCHASES_READ: 'Ver compras',
+  PURCHASES_MANAGE: 'Gestionar proveedores y órdenes',
+  PURCHASES_APPROVE: 'Aprobar o rechazar órdenes',
+  PURCHASES_RECEIVE: 'Registrar recepciones',
 };
 
 type RoleFormProps = {
@@ -32,8 +36,9 @@ function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
     if (busy) return;
     const form = event.currentTarget;
     const name = String(new FormData(form).get('name') ?? '').trim();
-    const permissions = permissionGroups.flatMap(({ read, manage }) => {
-      if (selected.includes(manage)) return [read, manage];
+    const permissions = permissionGroups.flatMap(({ read, actions }) => {
+      const enabled = actions.filter((action) => selected.includes(action));
+      if (enabled.length > 0) return [read, ...enabled];
       return selected.includes(read) ? [read] : [];
     });
     if (!name || permissions.length === 0) {
@@ -59,28 +64,30 @@ function RoleForm({ role, busy, onSave, onCancel }: RoleFormProps) {
       </label>
       <fieldset className="permission-options" disabled={busy}>
         <legend>Permisos</legend>
-        {permissionGroups.map(({ read, manage }) => {
-          const managing = selected.includes(manage);
+        {permissionGroups.map(({ read, actions }) => {
+          const readingRequired = actions.some((action) => selected.includes(action));
           return (
             <div className="permission-group" key={read}>
               <label>
                 <input
                   type="checkbox"
-                  checked={selected.includes(read) || managing}
-                  disabled={managing}
+                  checked={selected.includes(read) || readingRequired}
+                  disabled={readingRequired}
                   onChange={(event) => toggle(read, event.currentTarget.checked)}
                 />
                 <span>{permissionNames[read]}</span>
               </label>
-              <label>
-                <input type="checkbox" checked={managing} onChange={(event) => toggle(manage, event.currentTarget.checked)} />
-                <span>{permissionNames[manage]}</span>
-              </label>
+              {actions.map((action) => (
+                <label key={action}>
+                  <input type="checkbox" checked={selected.includes(action)} onChange={(event) => toggle(action, event.currentTarget.checked)} />
+                  <span>{permissionNames[action]}</span>
+                </label>
+              ))}
             </div>
           );
         })}
       </fieldset>
-      <p className="muted role-note">Gestionar miembros o inventario incluye el permiso de lectura correspondiente.</p>
+      <p className="muted role-note">Los permisos de escritura incluyen la lectura de su módulo.</p>
       {error && <p className="feedback feedback--error" role="alert">{error}</p>}
       <div className="action-row">
         <button type="submit" disabled={busy}>{editing ? 'Guardar cambios' : 'Crear rol'}</button>

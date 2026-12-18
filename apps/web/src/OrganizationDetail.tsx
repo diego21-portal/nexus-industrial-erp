@@ -5,6 +5,7 @@ import type { CustomRole, Member, RoleInput } from './identity-api';
 import { canManageMembers, canReadMembers, canRevokeMember, loadOrganizationAccess, membershipLabel } from './organization-access';
 import type { OrganizationAccess } from './organization-access';
 import { OrganizationInventory } from './OrganizationInventory';
+import { OrganizationPurchases } from './OrganizationPurchases';
 import { OrganizationRoles } from './OrganizationRoles';
 
 type Scope = { kind: 'loading' } | { kind: 'ready'; data: OrganizationAccess } | { kind: 'failed'; error: string };
@@ -12,6 +13,7 @@ type Feedback = { kind: 'notice' | 'error'; message: string };
 
 type DetailProps = {
   organizationId: string;
+  userId: string;
   csrfToken: string;
   busy: boolean;
   startAccessAction: () => boolean;
@@ -59,6 +61,7 @@ function MemberRoleForm({ member, roles, busy, onAssign }: {
 
 export function OrganizationDetail({
   organizationId,
+  userId,
   csrfToken,
   busy,
   startAccessAction,
@@ -69,6 +72,7 @@ export function OrganizationDetail({
   const [scope, setScope] = useState<Scope>({ kind: 'loading' });
   const [feedback, setFeedback] = useState<Feedback>();
   const [confirmMember, setConfirmMember] = useState<string>();
+  const [inventoryRevision, setInventoryRevision] = useState(0);
   const membersHeading = useRef<HTMLHeadingElement>(null);
   const lifetime = useRef<AbortController | null>(null);
 
@@ -214,11 +218,27 @@ export function OrganizationDetail({
             <OrganizationInventory
               organizationId={organizationId}
               csrfToken={csrfToken}
+              revision={inventoryRevision}
               busy={busy}
               canManage={data.organization.permissions.includes('INVENTORY_MANAGE')}
               startAction={startAccessAction}
               finishAction={finishAccessAction}
               onSessionExpired={onSessionExpired}
+            />
+          )}
+          {data.organization.permissions.includes('PURCHASES_READ') && (
+            <OrganizationPurchases
+              organizationId={organizationId}
+              userId={userId}
+              csrfToken={csrfToken}
+              permissions={data.organization.permissions}
+              owner={data.organization.role === 'OWNER'}
+              members={data.members}
+              busy={busy}
+              startAction={startAccessAction}
+              finishAction={finishAccessAction}
+              onSessionExpired={onSessionExpired}
+              onReceived={() => setInventoryRevision((revision) => revision + 1)}
             />
           )}
           {canReadMembers(data.organization) && (

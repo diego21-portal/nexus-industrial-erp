@@ -2,7 +2,7 @@
 
 Plataforma de operaciones industriales para conectar compras, inventario y órdenes de trabajo en empresas metalúrgicas y electromecánicas.
 
-**Estado · v0.4.0.** La web permite iniciar sesión, elegir una organización, administrar roles y operar el inventario de la empresa. Se pueden crear materiales y depósitos, registrar entradas y salidas manuales y consultar saldos y Kardex. Las reservas, su consumo y su liberación se verifican en PostgreSQL como operaciones internas para la futura integración con órdenes de trabajo. [Guía de inventario](docs/development/inventory.md).
+**Estado · v0.5.0.** La web incorpora proveedores, órdenes de compra, aprobación por monto y recepciones parciales. Cada recepción confirmada actualiza el saldo y el Kardex de su organización. Las reservas de inventario quedan disponibles para la futura integración con órdenes de trabajo. [Guía de compras](docs/development/purchases.md) · [Guía de inventario](docs/development/inventory.md).
 
 ## Arranque local
 
@@ -32,7 +32,8 @@ Este flujo define la [demo de aceptación](docs/testing/testing-strategy.md) y c
 | v0.1.0 · Base técnica | Abrir la web, consultar la API y comprobar PostgreSQL desde una instalación limpia y en CI. |
 | v0.2.0–v0.3.0 · Acceso | Cambiar de organización, aplicar permisos por membresía y comprobar aislamiento. |
 | v0.4.0 · Inventario | Mantener el catálogo, registrar movimientos manuales y resolver la competencia por materiales en PostgreSQL. |
-| v0.5.0–v0.6.0 · Compras y OT | Recibir compras y cerrar una orden de trabajo con saldos conciliados. |
+| v0.5.0 · Compras | Aprobar una orden, recibirla en dos entregas y verificar su Kardex. |
+| v0.6.0 · Órdenes de trabajo | Cerrar una orden de trabajo con saldos conciliados. |
 | v0.7.0–v0.11.0 · Operación industrial | Vincular un activo, la revisión de un plano, una máquina, un aviso y un indicador con la misma OT. |
 | v0.12.0–v1.0.0 · Estabilización | Medir, recuperar datos y repetir el flujo completo en un entorno reproducible. |
 

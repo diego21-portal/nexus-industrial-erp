@@ -21,6 +21,10 @@ enum OrganizationPermission {
   MEMBERS_MANAGE
   INVENTORY_READ
   INVENTORY_MANAGE
+  PURCHASES_READ
+  PURCHASES_MANAGE
+  PURCHASES_APPROVE
+  PURCHASES_RECEIVE
 
   @@map("organization_permission")
 }
@@ -33,6 +37,18 @@ enum StockMovementKind {
   RELEASE
 
   @@map("stock_movement_kind")
+}
+
+enum PurchaseOrderStatus {
+  BORRADOR
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+  PARCIAL
+  RECIBIDA
+  CANCELADA
+
+  @@map("purchase_order_status")
 }
 
 model User {
@@ -60,6 +76,7 @@ model Organization {
   roles       OrganizationRole[]
   materials   Material[]
   warehouses  Warehouse[]
+  suppliers   Supplier[]
 
   @@map("organizations")
 }
@@ -93,6 +110,11 @@ model Membership {
   customRole     OrganizationRole? @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   activeSessions Session[]
   stockMovements StockMovement[]
+  purchaseOrders PurchaseOrder[]
+  purchaseReceipts PurchaseReceipt[]
+  purchaseEvents PurchaseOrderEvent[]
+  purchaseApprovalLimit PurchaseApprovalLimit? @relation("PurchaseApprover")
+  changedPurchaseApprovalLimits PurchaseApprovalLimit[] @relation("PurchaseApprovalLimitEditor")
 
   @@id([userId, organizationId])
   @@index([organizationId, revokedAt])
@@ -158,6 +180,7 @@ model Material {
   balances     StockBalance[]
   reservations StockReservation[]
   movements    StockMovement[]
+  purchaseOrderLines PurchaseOrderLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, sku])
@@ -175,6 +198,7 @@ model Warehouse {
   balances     StockBalance[]
   reservations StockReservation[]
   movements    StockMovement[]
+  purchaseReceipts PurchaseReceipt[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -234,11 +258,142 @@ model StockMovement {
   warehouse   Warehouse         @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_warehouse_fkey")
   actor       Membership        @relation(fields: [actorUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_actor_fkey")
   reservation StockReservation? @relation(fields: [organizationId, reservationId, materialId, warehouseId], references: [organizationId, id, materialId, warehouseId], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_reservation_fkey")
+  purchaseReceiptLine PurchaseReceiptLine?
 
+  @@unique([organizationId, id])
   @@unique([organizationId, actorUserId, requestId], map: "stock_movements_request_key")
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, materialId, warehouseId])
   @@index([organizationId, warehouseId])
   @@index([organizationId, reservationId])
   @@map("stock_movements")
+}
+
+model Supplier {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  code           String   @db.VarChar(64)
+  name           String   @db.VarChar(120)
+  createdAt      DateTime @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  orders       PurchaseOrder[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String              @map("organization_id") @db.Uuid
+  supplierId      String              @map("supplier_id") @db.Uuid
+  createdByUserId String              @map("created_by_user_id") @db.Uuid
+  status          PurchaseOrderStatus @default(BORRADOR)
+  total           Decimal             @db.Decimal(18, 2)
+  createdAt       DateTime            @default(dbgenerated("CURRENT_TIMESTAMP")) @map("created_at") @db.Timestamptz(3)
+
+  supplier Supplier             @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_orders_supplier_fkey")
+  creator  Membership           @relation(fields: [createdByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "purchase_orders_creator_fkey")
+  lines    PurchaseOrderLine[]
+  receipts PurchaseReceipt[]
+  events   PurchaseOrderEvent[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, supplierId])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id               String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String  @map("organization_id") @db.Uuid
+  orderId          String  @map("order_id") @db.Uuid
+  materialId       String  @map("material_id") @db.Uuid
+  quantity         Decimal @db.Decimal(18, 3)
+  receivedQuantity Decimal @default(0) @map("received_quantity") @db.Decimal(18, 3)
+  unitPrice        Decimal @map("unit_price") @db.Decimal(18, 2)
+  lineTotal        Decimal @map("line_total") @db.Decimal(18, 2)
+
+  order        PurchaseOrder         @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_order_lines_order_fkey")
+  material     Material              @relation(fields: [organizationId, materialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_order_lines_material_fkey")
+  receiptLines PurchaseReceiptLine[]
+
+  @@unique([organizationId, orderId, id], map: "purchase_order_lines_scope_key")
+  @@unique([organizationId, orderId, materialId], map: "purchase_order_lines_material_key")
+  @@index([organizationId, materialId])
+  @@map("purchase_order_lines")
+}
+
+model PurchaseApprovalLimit {
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  maxAmount      Decimal  @map("max_amount") @db.Decimal(18, 2)
+  changedByUserId String  @map("changed_by_user_id") @db.Uuid
+  updatedAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(3)
+
+  member Membership @relation("PurchaseApprover", fields: [userId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "purchase_approval_limits_member_fkey")
+  editor Membership @relation("PurchaseApprovalLimitEditor", fields: [changedByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "purchase_approval_limits_editor_fkey")
+
+  @@id([organizationId, userId])
+  @@map("purchase_approval_limits")
+}
+
+model PurchaseReceipt {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  orderId        String              @map("order_id") @db.Uuid
+  actorUserId    String              @map("actor_user_id") @db.Uuid
+  warehouseId    String              @map("warehouse_id") @db.Uuid
+  reference      String              @db.VarChar(120)
+  requestId      String              @map("request_id") @db.Uuid
+  payloadHash    String              @map("payload_hash") @db.VarChar(64)
+  orderStatus    PurchaseOrderStatus @map("order_status")
+  createdAt      DateTime            @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  order     PurchaseOrder         @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipts_order_fkey")
+  actor     Membership            @relation(fields: [actorUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipts_actor_fkey")
+  warehouse Warehouse             @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipts_warehouse_fkey")
+  lines     PurchaseReceiptLine[]
+
+  @@unique([organizationId, orderId, id], map: "purchase_receipts_scope_key")
+  @@unique([organizationId, actorUserId, requestId], map: "purchase_receipts_request_key")
+  @@index([organizationId, warehouseId])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String  @map("organization_id") @db.Uuid
+  orderId         String  @map("order_id") @db.Uuid
+  receiptId       String  @map("receipt_id") @db.Uuid
+  orderLineId     String  @map("order_line_id") @db.Uuid
+  quantity        Decimal @db.Decimal(18, 3)
+  stockMovementId String  @map("stock_movement_id") @db.Uuid
+
+  receipt       PurchaseReceipt   @relation(fields: [organizationId, orderId, receiptId], references: [organizationId, orderId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipt_lines_receipt_fkey")
+  orderLine     PurchaseOrderLine @relation(fields: [organizationId, orderId, orderLineId], references: [organizationId, orderId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipt_lines_order_line_fkey")
+  stockMovement StockMovement     @relation(fields: [organizationId, stockMovementId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_receipt_lines_stock_movement_fkey")
+
+  @@unique([organizationId, orderId, receiptId, orderLineId], map: "purchase_receipt_lines_order_line_key")
+  @@unique([organizationId, stockMovementId], map: "purchase_receipt_lines_stock_movement_key")
+  @@index([organizationId, orderId, orderLineId], map: "purchase_receipt_lines_order_line_idx")
+  @@map("purchase_receipt_lines")
+}
+
+model PurchaseOrderEvent {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  orderId        String               @map("order_id") @db.Uuid
+  actorUserId    String               @map("actor_user_id") @db.Uuid
+  fromStatus     PurchaseOrderStatus? @map("from_status")
+  toStatus       PurchaseOrderStatus  @map("to_status")
+  reason         String?              @db.VarChar(500)
+  createdAt      DateTime             @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  order PurchaseOrder @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "purchase_order_events_order_fkey")
+  actor Membership    @relation(fields: [actorUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "purchase_order_events_actor_fkey")
+
+  @@index([organizationId, orderId, createdAt, id], map: "purchase_order_events_history_idx")
+  @@map("purchase_order_events")
 }

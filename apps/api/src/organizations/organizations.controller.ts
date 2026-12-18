@@ -65,7 +65,9 @@ function roleDefinition(body: unknown) {
   const permissions = organizationPermissions.filter((permission) =>
     requested.includes(permission)
       || (permission === 'MEMBERS_READ' && requested.includes('MEMBERS_MANAGE'))
-      || (permission === 'INVENTORY_READ' && requested.includes('INVENTORY_MANAGE')),
+      || (permission === 'INVENTORY_READ' && requested.includes('INVENTORY_MANAGE'))
+      || (permission === 'PURCHASES_READ'
+        && ['PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE'].some((write) => requested.includes(write))),
   );
   return { name, permissions };
 }

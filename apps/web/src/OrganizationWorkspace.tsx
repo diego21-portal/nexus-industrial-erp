@@ -188,6 +188,7 @@ export function OrganizationWorkspace({ session, onSessionExpired, onSessionChan
         <OrganizationDetail
           key={selected.id}
           organizationId={selected.id}
+          userId={session.user.id}
           csrfToken={session.csrfToken}
           busy={busy}
           startAccessAction={() => start('access')}
