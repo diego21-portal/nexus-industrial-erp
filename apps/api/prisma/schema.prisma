@@ -113,7 +113,7 @@ model Membership {
   purchaseOrders PurchaseOrder[]
   purchaseReceipts PurchaseReceipt[]
   purchaseEvents PurchaseOrderEvent[]
-  purchaseApprovalLimit PurchaseApprovalLimit? @relation("PurchaseApprover")
+  purchaseApprovalLimits PurchaseApprovalLimit[] @relation("PurchaseApprover")
   changedPurchaseApprovalLimits PurchaseApprovalLimit[] @relation("PurchaseApprovalLimitEditor")
 
   @@id([userId, organizationId])

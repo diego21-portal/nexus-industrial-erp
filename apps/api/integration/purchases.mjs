@@ -142,13 +142,15 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     const key = { organizationId: org.id, orderId: order.id };
     const stock = { organizationId: org.id, materialId: material.id, warehouseId: warehouse.id };
     const inventory = new InventoryService({ getClient: () => appRole });
-    const failure = new Error('Fallo inducido después de escribir inventario');
-    const failing = new PurchasesService({ getClient: () => appRole }, {
-      async receivePurchaseLine(...args) {
-        await inventory.receivePurchaseLine(...args);
-        throw failure;
-      },
-    });
+    const failure = new Error('Fallo inducido antes de confirmar la recepción');
+    const failing = new PurchasesService({
+      getClient: () => ({
+        $transaction: (operation, options) => appRole.$transaction(async (transaction) => {
+          await operation(transaction);
+          throw failure;
+        }, options),
+      }),
+    }, inventory);
     const eventsBefore = await migration.purchaseOrderEvent.count({ where: key });
     await assert.rejects(failing.receive(receiverUser.id, org.id, order.id, delivery), (error) => error === failure);
     assert.equal(await migration.purchaseReceipt.count({ where: key }), 0);
