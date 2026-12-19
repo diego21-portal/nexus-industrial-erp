@@ -4,9 +4,10 @@ import { HealthController } from './health/health.controller.js';
 import { InventoryModule } from './inventory/inventory.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
+import { WorkOrdersModule } from './work-orders/work-orders.module.js';
 
 @Module({
-  imports: [AuthModule, OrganizationsModule, InventoryModule, PurchasesModule],
+  imports: [AuthModule, OrganizationsModule, InventoryModule, PurchasesModule, WorkOrdersModule],
   controllers: [HealthController],
 })
 export class AppModule {}
