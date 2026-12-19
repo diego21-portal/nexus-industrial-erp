@@ -98,4 +98,8 @@ NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:identity
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:rbac
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:inventory
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:purchases
+NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:work-orders
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:rls
+
+pnpm exec playwright install --only-shell chromium
+NEXUS_IDENTITY_TEST_DB=disposable pnpm test:e2e

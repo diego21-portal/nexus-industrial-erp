@@ -10,6 +10,7 @@ export default defineConfig(
   {
     files: [
       '*.mjs',
+      'e2e/**/*.mjs',
       'apps/api/**/*.{js,mjs,ts}',
       'apps/web/vite.config.ts',
       'apps/web/**/*.test.ts',
