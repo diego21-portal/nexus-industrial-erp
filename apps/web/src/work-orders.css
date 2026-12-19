@@ -1,0 +1,288 @@
+.wo-panel {
+  --wo-border: #c8d6d9;
+  --wo-subtle: #f3f7f7;
+  display: grid;
+  min-width: 0;
+  gap: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.wo-panel :is(h3, h4, h5, p, dl, dd, ul, ol) {
+  margin: 0;
+}
+
+.wo-panel h3:focus-visible {
+  outline: 3px solid #146e99;
+  outline-offset: 3px;
+}
+
+.wo-panel h4 {
+  font-size: clamp(1.3rem, 4vw, 1.65rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.wo-panel h5 {
+  font-size: 1rem;
+  margin-block-end: 0.75rem;
+}
+
+.wo-row,
+.wo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.wo-row {
+  justify-content: space-between;
+}
+
+.wo-meta,
+.wo-panel time,
+.wo-panel dt,
+.wo-code {
+  display: block;
+  color: #475f69;
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+
+.wo-code {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.wo-filters,
+.wo-fields,
+.wo-plan-line,
+.wo-info,
+.wo-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.875rem;
+}
+
+.wo-filters {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto;
+  align-items: end;
+}
+
+.wo-filters > :last-child:nth-child(3) {
+  grid-column: 3 / -1;
+}
+
+.wo-list,
+.wo-history {
+  list-style: none;
+  padding: 0;
+}
+
+.wo-list {
+  display: grid;
+  gap: 0.625rem;
+}
+
+button.wo-order {
+  width: 100%;
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.125rem;
+  text-align: left;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--wo-border);
+  border-inline-start: 4px solid #367364;
+  border-radius: 0.5rem;
+}
+
+button.wo-order:hover:not(:disabled) {
+  border-color: #367364;
+  background: var(--wo-subtle);
+}
+
+.wo-order > strong {
+  font-size: 1.075rem;
+}
+
+.wo-status {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: #e5edf0;
+  color: #344b58;
+}
+
+.wo-status:is([data-status="EN_EJECUCION"], [data-status="ASIGNADA"]) {
+  color: #144972;
+  background: #dfeffb;
+}
+
+.wo-status:is([data-status="EN_CONTROL"], [data-status="SOLICITADA"]) {
+  color: #734400;
+  background: #fff0c8;
+}
+
+.wo-status:is([data-status="CERRADA"], [data-status="APROBADA"]) {
+  color: #125447;
+  background: #daf2e7;
+}
+
+.wo-status[data-status="CANCELADA"] {
+  color: #812438;
+  background: #fbe9ec;
+}
+
+.wo-detail,
+.wo-detail > header,
+.wo-form {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.wo-detail > header {
+  border-block: 1px solid var(--wo-border);
+  padding-block: 1.25rem;
+}
+
+.wo-detail dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.wo-form,
+.wo-plan-line,
+.wo-stock {
+  background: var(--wo-subtle);
+  border: 1px solid var(--wo-border);
+  border-radius: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+}
+
+.wo-form > button,
+.wo-plan-line > button {
+  justify-self: start;
+}
+
+.wo-form legend {
+  font-weight: 700;
+  padding-inline: 0.375rem;
+}
+
+.wo-form textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.wo-plan-line {
+  align-items: end;
+  background: white;
+}
+
+.wo-actions {
+  margin-block-end: 1rem;
+}
+
+.wo-stock + .wo-stock,
+.wo-panel .wo-counts,
+.wo-panel .wo-warning {
+  margin-block-start: 0.875rem;
+}
+
+.wo-counts dd {
+  font-size: 1.375rem;
+}
+
+.wo-hint,
+.wo-warning {
+  padding: 0.875rem 1rem;
+  border-inline-start: 3px solid #367364;
+  background: #e8f4ef;
+  color: #1c4c41;
+}
+
+.wo-warning {
+  color: #734400;
+  background: #fff0c8;
+  border-color: #a46917;
+  font-weight: 650;
+}
+
+.wo-history li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.875rem;
+  padding-block-end: 1.125rem;
+}
+
+.wo-history li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(1rem - 1px);
+  top: 2rem;
+  bottom: 0;
+  border-inline-start: 2px solid var(--wo-border);
+}
+
+.wo-step {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  background: var(--wo-subtle);
+  border-radius: 50%;
+  border: 1px solid var(--wo-border);
+  color: #24544c;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.wo-history li:last-child .wo-step {
+  background: #165b4d;
+  color: #fff;
+}
+
+.wo-history p {
+  margin-block-start: 0.375rem;
+}
+
+.wo-movement {
+  padding: 0.625rem;
+  border-radius: 0.375rem;
+  background: var(--wo-subtle);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 44rem) {
+  .wo-filters,
+  .wo-fields,
+  .wo-plan-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wo-filters > :last-child:nth-child(3) {
+    grid-column: auto;
+  }
+
+  .wo-info,
+  .wo-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wo-panel :is(button, input, select, textarea) {
+    font-size: 1rem;
+    max-width: 100%;
+  }
+
+  .wo-panel :is(.action-row, .wo-actions) button {
+    flex: auto;
+  }
+}

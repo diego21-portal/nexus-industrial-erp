@@ -55,7 +55,7 @@ function decimal(value: unknown): string {
   return value;
 }
 
-function material(value: unknown): Material {
+export function material(value: unknown): Material {
   const data = record(value);
   if (typeof data.isDivisible !== 'boolean') return malformed();
   return {
@@ -67,7 +67,7 @@ function material(value: unknown): Material {
   };
 }
 
-function warehouse(value: unknown): Warehouse {
+export function warehouse(value: unknown): Warehouse {
   const data = record(value);
   return { id: nonemptyText(data.id), code: nonemptyText(data.code), name: nonemptyText(data.name) };
 }

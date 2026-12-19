@@ -1,9 +1,14 @@
 export class IdentityRequestError extends Error {
   readonly status: number | 'network' | 'protocol';
 
-  constructor(status: number | 'network' | 'protocol') {
-    super('Falló la solicitud de identidad.');
+  readonly code?: string;
+  readonly correlationId?: string;
+
+  constructor(status: number | 'network' | 'protocol', code?: string, correlationId?: string) {
+    super('Falló la solicitud a la API.');
     this.status = status;
+    this.code = code;
+    this.correlationId = correlationId;
   }
 }
 
@@ -61,7 +66,16 @@ export function createApiRequest(fetchRequest: typeof fetch = fetch) {
       throw new IdentityRequestError('network');
     }
 
-    if (!response.ok) throw new IdentityRequestError(response.status);
+    if (!response.ok) {
+      // Preserve the HTTP status even when a reverse proxy sends HTML or malformed JSON.
+      const detail: unknown = await response.json().catch(() => null);
+      const fields = typeof detail === 'object' && detail !== null ? detail : {};
+      const code = 'code' in fields && typeof fields.code === 'string' && /^[A-Z_]{1,64}$/.test(fields.code)
+        ? fields.code : undefined;
+      const reference = 'correlationId' in fields && typeof fields.correlationId === 'string'
+        && /^[\da-f-]{36}$/i.test(fields.correlationId) ? fields.correlationId : undefined;
+      throw new IdentityRequestError(response.status, code, reference);
+    }
     if (response.status === 204) return decode(undefined);
 
     const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();

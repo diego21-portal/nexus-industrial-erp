@@ -4,8 +4,8 @@ import { quantity } from '../inventory/inventory-input.js';
 import { fields, text, uuid } from '../validation/input.js';
 
 export const actions = [
-  'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'release',
-  'start', 'consume', 'submit', 'return', 'close', 'cancel',
+  'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
+  'consume', 'release', 'submit', 'close', 'return', 'cancel',
 ] as const;
 export type Action = (typeof actions)[number];
 
