@@ -1,6 +1,6 @@
 # Registro de riesgos
 
-Evaluación inicial de Fase 0. Probabilidad e impacto son estimaciones cualitativas. Los riesgos están abiertos hasta verificar las medidas propuestas. Diego coordina la revisión al planificar cada versión y antes de publicarla.
+Probabilidad e impacto son estimaciones cualitativas. La revisión de v0.6.0 se apoya en datos sintéticos. Diego coordina la revisión al planificar cada versión y antes de publicarla.
 
 **P0** bloquea la entrega de la capacidad afectada si se incumple su condición de salida. **P1** requiere una medida y una revisión en el hito indicado. Los identificadores QA remiten a la [estrategia de pruebas](testing/testing-strategy.md).
 
@@ -16,5 +16,12 @@ Evaluación inicial de Fase 0. Probabilidad e impacto son estimaciones cualitati
 | R-08 | P1 | Retrasar la primera demo por incorporar servicios sin un caso de uso | Alta | Alto | Limitar cada incremento al [alcance del MVP](requirements/MVP.md). Requerir un problema medible y una decisión documentada para agregar infraestructura. | Cada sprint hasta v0.6.0 | Abierto |
 | R-09 | P1 | Obtener resultados locales que CI no puede reproducir | Media | Alto | Fijar versiones verificadas y lockfile. Comparar instalación limpia, build y prueba de conexión a PostgreSQL en ambos entornos. | v0.1.0 y cambios de dependencias | Abierto |
 | R-10 | P1 | Dificultar la operación en planta con formularios inaccesibles o consultas lentas | Media | Alto | Probar teclado y móvil desde la primera pantalla. Medir listados representativos con datos sintéticos y conservar la línea base de QA-13 y QA-14. | Primera UI y antes de v1.0.0 | Abierto |
+
+## Revisión de la candidata v0.6.0
+
+- **R-02 y R-03.** QA-01 a QA-04 y QA-09 comprueban revocación y aislamiento mediante la API y PostgreSQL. Conservar las regresiones al ampliar permisos y listados. [Evidencia](testing/v0.6.0.md).
+- **R-04 a R-06.** La reserva simultánea, los reintentos de recepción y OT, la cancelación y las reversiones se verifican con conexiones reales. Los próximos tipos de movimiento requieren su propia prueba de conciliación. [Evidencia](testing/v0.6.0.md).
+- **R-07 y R-09.** QA-12 ensaya actualización y restauración en una base aislada. CI valida la instalación desde el lockfile, los roles técnicos y la ejecución del circuito. Una futura instalación deberá medir tiempos con sus propios datos. [Evidencia](testing/v0.6.0.md).
+- **R-10.** QA-13 a QA-15 registran el alcance de accesibilidad, rendimiento y cobertura. Revisar los hallazgos antes de comprometer metas de operación. [Evidencia](testing/v0.6.0.md).
 
 Para pasar a **mitigado**, enlazar la evidencia, anotar fecha y riesgo residual. Si se acepta un riesgo pendiente, registrar responsable, justificación y próxima revisión. Reabrirlo cuando cambien sus supuestos o falle una prueba asociada.

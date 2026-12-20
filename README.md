@@ -2,7 +2,7 @@
 
 Plataforma de operaciones industriales para conectar compras, inventario y órdenes de trabajo en empresas metalúrgicas y electromecánicas.
 
-**Estado · v0.5.0.** La web incorpora proveedores, órdenes de compra, aprobación por monto y recepciones parciales. Cada recepción confirmada actualiza el saldo y el Kardex de su organización. Las reservas de inventario quedan disponibles para la futura integración con órdenes de trabajo. [Guía de compras](docs/development/purchases.md) · [Guía de inventario](docs/development/inventory.md).
+**v0.6.0 · Candidata del MVP.** El circuito va desde la orden de compra (OC) hasta el cierre conforme de la orden de trabajo (OT). Cada recepción, reserva, consumo y liberación deja un movimiento que se puede conciliar con los saldos de su empresa. [Cambios de la versión](CHANGELOG.md) · [Procedimiento y capturas de la demo](docs/demo/README.md) · [Verificación de la entrega](docs/testing/v0.6.0.md).
 
 ## Arranque local
 
@@ -15,41 +15,41 @@ docker compose up --wait db
 pnpm db:migrate
 ```
 
-Creá `.env` una sola vez y conservá tus valores si ya existe. Agregá las variables nuevas desde `.env.example` si venís de v0.1.0. Para probar el login, provisioná cuentas de demo con el comando documentado. En terminales separadas, ejecutá `pnpm dev:api` y `pnpm dev:web`. [Guía de arranque](docs/development/local-setup.md) · [Identidad](docs/development/identity.md) · [Roles y permisos](docs/development/rbac.md).
+Creá `.env` una sola vez y conservá tus valores si ya existe. Si actualizás una base con datos persistentes, hacé la copia antes de migrar. [Guía de arranque](docs/development/local-setup.md) · [Actualización y recuperación](docs/development/upgrade-v0.6.md).
+
+En terminales separadas, ejecutá `pnpm dev:api` y `pnpm dev:web`. Abrí [Nexus local](http://127.0.0.1:5173). Para recorrer el circuito con perfiles separados, cargá los datos sintéticos con `pnpm db:seed-demo` siguiendo la [guía de la demo](docs/demo/README.md).
 
 ## El caso que guía el desarrollo
 
-Un taller compra **10 rodamientos**. El depósito recibe 6 y luego 4. Al registrar la primera entrega se corta la conexión y el operario vuelve a enviarla. El inventario debe mostrar 10 unidades al completar ambas entregas.
+Un taller compra **10 rodamientos**. Depósito recibe 6, reintenta esa primera entrega sin duplicarla y luego recibe 4. Dos órdenes de trabajo solicitan 7 rodamientos cada una. Solo una puede reservarlos porque quedan 3 disponibles.
 
-Dos órdenes de trabajo solicitan 7 rodamientos cada una al mismo tiempo. Solo una puede reservarlos. El operario consume 6, libera 1 y cierra el trabajo tras el control de calidad. Deben quedar **4 disponibles**, con historial de cada movimiento y sin que otra empresa pueda consultar esos datos.
+El operario asignado consume 6 y libera 1. Supervisión revisa el resultado y cierra la orden. El saldo final queda en **4 físicas, 0 reservadas y 4 disponibles**. Otra empresa queda aislada del pedido, de las órdenes y de sus movimientos. [Demo paso a paso](docs/demo/README.md) · [Casos QA-01 a QA-15](docs/testing/testing-strategy.md).
 
-Este flujo define la [demo de aceptación](docs/testing/testing-strategy.md) y conecta las decisiones de arquitectura con un resultado que se puede comprobar.
+## Entregas
 
-## Plan de entregas
+| Versión | Qué se puede demostrar | Estado |
+| --- | --- | --- |
+| v0.1.0 · Base técnica | Comprobar la web, la API y PostgreSQL desde una instalación limpia. | Integrada en `main` |
+| v0.2.0–v0.3.0 · Acceso | Cambiar de empresa y verificar los permisos de cada membresía. | Integrada en `main` |
+| v0.4.0 · Inventario | Mantener el catálogo, registrar movimientos y conciliar Kardex con saldos. | Integrada en `main` |
+| v0.5.0 · Compras | Aprobar una orden y recibirla en dos entregas. | Integrada en `main` |
+| v0.6.0 · OT y demo integrada | Asignar, reservar, consumir, liberar y cerrar una OT con historial. | Candidata |
+| v0.7.0–v1.0.0 · Evolución | Incorporar activos, documentos, planificación, avisos, indicadores y operación. | Planificada |
 
-| Objetivo | Qué se podrá demostrar |
+El roadmap fija los criterios de salida. El backlog ordena las tareas por dependencia. [Roadmap](docs/roadmap.md) · [Backlog](docs/backlog.md).
+
+## Arquitectura y documentación
+
+El monorepo usa pnpm y TypeScript estricto. La web React se conecta con una API modular NestJS respaldada por PostgreSQL. Compras y OT coordinan sus transacciones con Inventario, el módulo que registra todos los cambios de stock.
+
+| Tema | Documentación |
 | --- | --- |
-| v0.1.0 · Base técnica | Abrir la web, consultar la API y comprobar PostgreSQL desde una instalación limpia y en CI. |
-| v0.2.0–v0.3.0 · Acceso | Cambiar de organización, aplicar permisos por membresía y comprobar aislamiento. |
-| v0.4.0 · Inventario | Mantener el catálogo, registrar movimientos manuales y resolver la competencia por materiales en PostgreSQL. |
-| v0.5.0 · Compras | Aprobar una orden, recibirla en dos entregas y verificar su Kardex. |
-| v0.6.0 · Órdenes de trabajo | Cerrar una orden de trabajo con saldos conciliados. |
-| v0.7.0–v0.11.0 · Operación industrial | Vincular un activo, la revisión de un plano, una máquina, un aviso y un indicador con la misma OT. |
-| v0.12.0–v1.0.0 · Estabilización | Medir, recuperar datos y repetir el flujo completo en un entorno reproducible. |
-
-Empezar por el [primer sprint](docs/development/sprint-01.md). El [roadmap](docs/roadmap.md) fija los criterios de salida y el [backlog](docs/backlog.md) ordena el trabajo por dependencia.
-
-## Diseño propuesto
-
-Un monorepo con pnpm y TypeScript estricto contendrá una web React con Vite y una API REST NestJS. Los módulos de la API compartirán PostgreSQL. Inventario será el único responsable de registrar movimientos y modificar saldos. Así, una recepción y su ingreso de stock podrán confirmarse en la misma transacción.
-
-| Para entender… | Leer |
-| --- | --- |
-| Propósito y usuarios | [Project Charter](docs/project-charter.md) · [PRD](docs/requirements/PRD.md) · [Alcance del MVP](docs/requirements/MVP.md) |
-| Reglas y criterios | [SRS](docs/requirements/SRS.md) · [Requisitos funcionales](docs/requirements/functional-requirements.md) · [Calidad](docs/requirements/non-functional-requirements.md) |
+| Caso de producto y alcance | [Project Charter](docs/project-charter.md) · [PRD](docs/requirements/PRD.md) · [Alcance del MVP](docs/requirements/MVP.md) |
+| Comportamiento y contrato | [SRS](docs/requirements/SRS.md) · [Requisitos funcionales](docs/requirements/functional-requirements.md) · [OpenAPI de OT](docs/api/work-orders.openapi.yaml) |
+| Guías por módulo | [Identidad](docs/development/identity.md) · [Roles y permisos](docs/development/rbac.md) · [Inventario](docs/development/inventory.md) · [Compras](docs/development/purchases.md) |
 | Arquitectura y datos | [Vistas C4](docs/architecture/c4.md) · [Secuencias](docs/architecture/sequences.md) · [Modelo conceptual](docs/database/conceptual-model.md) |
-| Decisiones técnicas | [Monolito](docs/adr/0001-modular-monolith.md) · [Monorepo](docs/adr/0002-monorepo.md) · [PostgreSQL](docs/adr/0003-postgresql.md) · [Aislamiento](docs/adr/0004-tenancy.md) · [Sesiones](docs/adr/0005-authentication.md) |
-| Evidencia y riesgos | [Testing](docs/testing/testing-strategy.md) · [Seguridad](docs/security/security-strategy.md) · [Riesgos](docs/risk-register.md) |
-| Trabajo en el repositorio | [Diagnóstico inicial](docs/development/environment-diagnosis.md) · [Convenciones y releases](docs/development/conventions.md) · [Guía de agentes](AGENTS.md) |
+| Decisiones técnicas | [Monolito](docs/adr/0001-modular-monolith.md) · [Monorepo](docs/adr/0002-monorepo.md) · [PostgreSQL](docs/adr/0003-postgresql.md) · [Aislamiento](docs/adr/0004-tenancy.md) · [Sesiones](docs/adr/0005-authentication.md) · [Transacciones de OT](docs/adr/0006-work-order-transactions.md) |
+| Evidencia y riesgos | [Testing](docs/testing/testing-strategy.md) · [Calidad](docs/requirements/non-functional-requirements.md) · [Seguridad](docs/security/security-strategy.md) · [Riesgos](docs/risk-register.md) |
+| Desarrollo y publicación | [Convenciones](docs/development/conventions.md) · [Guía de agentes](AGENTS.md) |
 
-La licencia está pendiente de decisión. Para ejemplos, pruebas y capturas se utilizarán datos sintéticos.
+La licencia está pendiente de decisión. Los ejemplos y las pruebas usan datos sintéticos.

@@ -1,6 +1,6 @@
 # Requisitos no funcionales
 
-Metas propuestas. Todavía no se han medido. Registrar versión, entorno, datos y resultado por cada prueba descrita en la [estrategia de testing](../testing/testing-strategy.md).
+Metas de calidad del proyecto. Cada medición registra versión, entorno, datos y resultado conforme a la [estrategia de pruebas](../testing/testing-strategy.md). [Resultados iniciales de v0.6.0](../testing/v0.6.0.md).
 
 | ID | Criterio de aceptación | Evidencia prevista |
 | --- | --- | --- |

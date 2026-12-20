@@ -1,6 +1,6 @@
 # Roadmap · De la primera instalación a v1.0.0
 
-**Estado al 12 de diciembre de 2026** · Fase 0 en revisión. Todas las versiones de esta página son objetivos futuros. La primera demo integrada se busca en **v0.6.0**. Para **v1.0.0** se amplía esa misma historia hasta mantenimiento, documentos, planificación y análisis, con evidencia de recuperación y operación.
+**Estado del proyecto.** La base técnica, acceso, inventario y compras están integrados hasta **v0.5.0**. El circuito integrado de compras, inventario y órdenes de trabajo está en revisión para **v0.6.0**. Las fases posteriores amplían esa misma historia hasta mantenimiento, documentos, planificación y análisis. [Demo y capturas](demo/README.md) · [Evidencia de v0.6.0](testing/v0.6.0.md).
 
 ## Cómo acelerar sin perder el control del stock
 
@@ -31,7 +31,7 @@ La salida es un PR de documentación revisable, con el [caso de producto](requir
 | v0.5.0 | Emitir, aprobar y recibir una OC en dos entregas. | QA-07 y QA-08. Repetir una entrega y simular un fallo antes del commit. |
 | v0.6.0 | Asignar dos OT, reservar, consumir, liberar sobrantes y cerrar. | QA-01 a QA-11 integrados, historial y saldos conciliados. Revisión de QA-12 a QA-15 y límites documentados. |
 
-**Primera demostración para el portafolio.** Conservar el seed, grabar el recorrido con perfiles distintos y enlazar evidencias de concurrencia. Etiquetar el material como MVP. La incorporación al portafolio se decide aparte.
+**Primera demostración para el portafolio.** La guía reúne el seed y el recorrido con perfiles separados. La prueba de conexión doble acredita la disputa por insumos. [Guía de la demo](demo/README.md) · [Evidencia de concurrencia](testing/v0.6.0.md).
 
 ## Fase 3 · Una OT industrial completa
 

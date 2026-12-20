@@ -1,0 +1,997 @@
+openapi: 3.1.0
+info:
+  title: Nexus Industrial ERP · Órdenes de trabajo
+  version: 0.6.0
+  description: |
+    Contrato de órdenes de trabajo para el MVP. La organización de la ruta
+    determina el alcance. Cada solicitud comprueba la sesión, la membresía
+    vigente y el permiso de la operación. El permiso WORK_ORDERS_READ permite
+    consultar todas las órdenes de la empresa. WORK_ORDERS_EXECUTE por sí
+    solo permite consultar las órdenes asignadas al actor.
+
+    Iniciá sesión con el flujo de identidad antes de usar estas rutas. Para
+    escribir, enviá la cookie y el token X-CSRF-Token de la sesión vigente
+    (se puede consultar con GET /api/auth/session). Origin debe coincidir con
+    APP_ORIGIN. Si falta Origin, se valida el origen de Referer.
+
+    Generá un requestId por intención. Ante una respuesta perdida, repetí la
+    ruta y el cuerpo originales, incluida expectedVersion, con la sesión
+    y los permisos vigentes. Un reintento válido obtiene el recibo original
+    con HTTP 201. Para consultar el estado actual, usá el detalle de la orden.
+    La clave se acota a organización, actor y acción. Una clave confirmada
+    con otra intención normalizada devuelve 409 REQUEST_REUSED cuando el
+    actor tiene acceso al destino.
+servers:
+  - url: http://127.0.0.1:5173
+    description: Desarrollo local con el proxy de Vite.
+tags:
+  - name: Órdenes de trabajo
+    description: Solicitud, planificación, ejecución y control.
+security:
+  - session: []
+  - localSession: []
+paths:
+  /api/organizations/{organizationId}/work-orders:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+    get:
+      operationId: listWorkOrders
+      tags: [Órdenes de trabajo]
+      summary: Listar órdenes visibles
+      description: Devuelve hasta 25 resultados por página, con las órdenes más recientes primero.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          description: Página de órdenes visibles.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      operationId: createWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Solicitar una orden
+      description: |
+        Requiere WORK_ORDERS_PLAN. La orden comienza en SOLICITADA con versión 1.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/catalog:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+    get:
+      operationId: getWorkOrderCatalog
+      tags: [Órdenes de trabajo]
+      summary: Consultar el catálogo para el trabajo
+      description: |
+        Requiere WORK_ORDERS_PLAN o WORK_ORDERS_SUPERVISE. Devuelve los operarios elegibles.
+        Los materiales y depósitos se incluyen para quien tiene WORK_ORDERS_PLAN.
+      responses:
+        '200':
+          description: Consultar el catálogo para el trabajo.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Catalog' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Consultar el detalle de una orden
+      description: |
+        Incluye las acciones habilitadas para el actor en ese momento, las líneas del plan
+        y el historial ordenado por versión. Una orden fuera del alcance responde 404.
+      responses:
+        '200':
+          description: Consultar el detalle de una orden.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/evaluate:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: evaluateWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Evaluar la orden
+      description: |
+        Requiere WORK_ORDERS_PLAN. Pasa de SOLICITADA a EVALUADA con alcance y necesidades.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvaluateInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: approveWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Aprobar la orden
+      description: |
+        Requiere WORK_ORDERS_SUPERVISE. Pasa de EVALUADA a APROBADA.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Command' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/plan:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: planWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Planificar el trabajo
+      description: |
+        Requiere WORK_ORDERS_PLAN. Pasa de APROBADA a PLANIFICADA con fechas y cantidades requeridas.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/assign:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: assignWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Asignar el trabajo
+      description: |
+        Requiere WORK_ORDERS_PLAN. Pasa de PLANIFICADA a ASIGNADA con un operario elegible de la empresa.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssigneeInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/reassign:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: reassignWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Reasignar el trabajo
+      description: |
+        Requiere WORK_ORDERS_SUPERVISE. Conserva el estado ASIGNADA o EN_EJECUCION.
+        Si el operario actual perdió su acceso de ejecución, asigna un operario elegible y conserva las reservas.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AssigneeInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/reserve:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: reserveWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Reservar materiales
+      description: |
+        Requiere WORK_ORDERS_PLAN en ASIGNADA. Aparta todo lo que falta reservar
+        en una sola transacción. Si falta stock en una posición, se revierte la operación completa.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Command' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: startWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Iniciar el trabajo
+      description: |
+        Requiere WORK_ORDERS_EXECUTE y estar asignado a la orden. Pasa de ASIGNADA a EN_EJECUCION
+        con todas las líneas cubiertas por reservas. También admite un plan sin líneas.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Command' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/consume:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: consumeWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Registrar consumo
+      description: |
+        Requiere WORK_ORDERS_EXECUTE y estar asignado a la orden en EN_EJECUCION.
+        Descuenta la cantidad del físico y del reservado de la posición.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettlementInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/release:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: releaseWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Liberar material reservado
+      description: |
+        En ASIGNADA requiere WORK_ORDERS_PLAN. En EN_EJECUCION requiere WORK_ORDERS_EXECUTE
+        y estar asignado a la orden. Reduce el reservado y conserva el físico.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettlementInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: submitWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Enviar el trabajo a control
+      description: |
+        Requiere WORK_ORDERS_EXECUTE y estar asignado. Pasa de EN_EJECUCION a EN_CONTROL
+        y conserva el resultado en el historial.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubmitInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/return:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: returnWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Devolver el trabajo a ejecución
+      description: |
+        Requiere WORK_ORDERS_SUPERVISE. Pasa de EN_CONTROL a EN_EJECUCION y registra el motivo.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: closeWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Cerrar la orden
+      description: |
+        Requiere WORK_ORDERS_SUPERVISE. Pasa de EN_CONTROL a CERRADA
+        con conformidad y cero reservas abiertas.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CloseInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Cancelar la orden
+      description: |
+        Requiere WORK_ORDERS_SUPERVISE. Desde SOLICITADA, EVALUADA, APROBADA, PLANIFICADA
+        o ASIGNADA, pasa a CANCELADA y libera todas las reservas en el mismo commit.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-nexus_session
+      description: Cookie de sesión HttpOnly y Secure que se emite con HTTPS.
+    localSession:
+      type: apiKey
+      in: cookie
+      name: nexus_session
+      description: Cookie para HTTP de loopback con AUTH_ALLOW_INSECURE_LOCAL_HTTP=true.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Token CSRF de la sesión vigente.
+  headers:
+    NoStore:
+      description: Evita almacenar respuestas con datos privados.
+      schema: { type: string, const: no-store }
+  parameters:
+    Organization:
+      name: organizationId
+      in: path
+      required: true
+      description: Identificador de la empresa con membresía vigente.
+      schema: { $ref: '#/components/schemas/Id' }
+    OrderId:
+      name: id
+      in: path
+      required: true
+      description: Identificador de la orden dentro de esa empresa.
+      schema: { $ref: '#/components/schemas/Id' }
+    Page:
+      name: page
+      in: query
+      description: Página de 25 órdenes. Si no se envía, devuelve la primera.
+      schema: { type: string, pattern: '^[1-9][0-9]{0,5}$', default: '1' }
+    Status:
+      name: status
+      in: query
+      description: Filtra por un estado concreto.
+      schema: { $ref: '#/components/schemas/Status' }
+    Search:
+      name: search
+      in: query
+      description: Texto literal en el título o solicitante, sin distinguir mayúsculas.
+      schema: { $ref: '#/components/schemas/Title' }
+    Origin:
+      name: Origin
+      in: header
+      description: Origen de la web según APP_ORIGIN. Cuando falta, se comprueba Referer.
+      schema: { type: string, format: uri }
+  responses:
+    Receipt:
+      description: Recibo confirmado. Un reintento idéntico devuelve el recibo original.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Receipt' }
+    BadRequest:
+      description: Filtros, identificadores, fechas, cantidades o campos del cuerpo inválidos.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: La sesión falta, venció o fue revocada.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: La acción requiere otro permiso o la validación de origen o CSRF falló.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: La empresa, orden o referencia no existe o queda fuera del alcance del actor.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: |
+        La intención no se pudo confirmar. Ante un conflicto de versión,
+        consultá la orden antes de decidir un nuevo comando.
+
+        | Código | Motivo |
+        | --- | --- |
+        | STALE_VERSION | La orden ya cambió. |
+        | REQUEST_REUSED | La clave se había confirmado para otra intención. |
+        | INVALID_STATE | El estado no admite la acción. |
+        | INSUFFICIENT_STOCK | No se puede completar la reserva íntegra. |
+        | NOTHING_TO_RESERVE | Ya están cubiertas todas las líneas. |
+        | MISSING_RESERVATIONS | La orden requiere materiales para iniciar. |
+        | EXCESS_QUANTITY | La cantidad supera el remanente. |
+        | OPEN_RESERVATIONS | Quedan remanentes al intentar cerrar. |
+        | ACTIVE_OPERATOR | La persona asignada conserva el acceso de ejecución. |
+        | OPERATOR_UNAVAILABLE | La persona propuesta carece de permiso de ejecución. |
+        | CONFLICT | Otro conflicto de la operación. |
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Failure:
+      description: Fallo interno. El identificador de correlación permite localizar el registro.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: El servicio de autenticación o su almacenamiento no están disponibles.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    Title:
+      type: string
+      minLength: 1
+      maxLength: 160
+      description: Texto sin caracteres de control, entre 1 y 160 caracteres después de recortar espacios.
+    Note:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: Texto sin caracteres de control, entre 1 y 1000 caracteres después de recortar espacios.
+    Status:
+      type: string
+      enum: [SOLICITADA, EVALUADA, APROBADA, PLANIFICADA, ASIGNADA, EN_EJECUCION, EN_CONTROL, CERRADA, CANCELADA]
+    Priority:
+      type: string
+      enum: [BAJA, MEDIA, ALTA, URGENTE]
+    Version:
+      type: integer
+      minimum: 1
+      description: Versión de la orden. Cada cambio confirmado suma uno.
+    Date:
+      type: string
+      format: date
+      pattern: '^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$'
+    InputQuantity:
+      type: string
+      pattern: '^(?!0{1,15}(?:\.0{1,3})?$)[0-9]{1,15}(?:\.[0-9]{1,3})?$'
+      description: Decimal positivo exacto. El material indivisible solo admite valores enteros.
+      examples: ['7.000']
+    Quantity:
+      type: string
+      pattern: '^[0-9]{1,15}\.[0-9]{3}$'
+      description: Decimal exacto con tres dígitos fraccionarios.
+      examples: ['0.000', '7.000']
+    Action:
+      type: string
+      enum: [evaluate, approve, plan, assign, reassign, reserve, start, consume, release, submit, return, close, cancel]
+    CreateInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, title, requester, priority]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        requester: { type: string, minLength: 1, maxLength: 120 }
+        priority: { $ref: '#/components/schemas/Priority' }
+      examples:
+        - requestId: 73acf324-32e7-4d51-809f-add3e4919468
+          title: Cambio de rodamiento de la prensa
+          requester: Mantenimiento de planta
+          priority: ALTA
+    Command:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+    EvaluateInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, scope, materialNeeds]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        scope: { $ref: '#/components/schemas/Note' }
+        materialNeeds: { $ref: '#/components/schemas/Note' }
+    PlanInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, plannedStart, plannedEnd, lines]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        plannedStart: { $ref: '#/components/schemas/Date' }
+        plannedEnd:
+          $ref: '#/components/schemas/Date'
+          description: Fecha igual o posterior al inicio previsto.
+        lines:
+          type: array
+          maxItems: 50
+          description: Una sola línea por par de material y depósito. Puede estar vacío.
+          items: { $ref: '#/components/schemas/PlanLine' }
+      examples:
+        - requestId: 0e2ec85c-71af-4e8c-a9ed-80ad0bf8c207
+          expectedVersion: 3
+          plannedStart: '2027-01-10'
+          plannedEnd: '2027-01-11'
+          lines:
+            - materialId: 42aae0a8-8774-4b30-aaef-ed8556318f3f
+              warehouseId: 475fa812-a929-433c-9382-e4b9eaba23e4
+              quantity: '7.000'
+    PlanLine:
+      type: object
+      additionalProperties: false
+      required: [materialId, warehouseId, quantity]
+      properties:
+        materialId: { $ref: '#/components/schemas/Id' }
+        warehouseId: { $ref: '#/components/schemas/Id' }
+        quantity: { $ref: '#/components/schemas/InputQuantity' }
+    AssigneeInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, assigneeId]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        assigneeId: { $ref: '#/components/schemas/Id' }
+    SettlementInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, reservationId, quantity]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reservationId: { $ref: '#/components/schemas/Id' }
+        quantity: { $ref: '#/components/schemas/InputQuantity' }
+    SubmitInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, result]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        result: { $ref: '#/components/schemas/Note' }
+    ReasonInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, reason]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        reason: { $ref: '#/components/schemas/Note' }
+    CloseInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, conformity]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        conformity: { $ref: '#/components/schemas/Note' }
+    Receipt:
+      type: object
+      required: [id, version, status, requestId]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        version: { $ref: '#/components/schemas/Version' }
+        status: { $ref: '#/components/schemas/Status' }
+        requestId: { $ref: '#/components/schemas/Id' }
+      examples:
+        - id: 1bf3f514-80c1-4776-9564-b047fa4adc0c
+          version: 1
+          status: SOLICITADA
+          requestId: 73acf324-32e7-4d51-809f-add3e4919468
+    OrderPage:
+      type: object
+      required: [page, hasMore, orders]
+      properties:
+        page: { type: integer, minimum: 1, maximum: 999999 }
+        hasMore: { type: boolean }
+        orders:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/OrderSummary' }
+    OrderSummary:
+      type: object
+      required: [id, title, requester, status, priority, version, createdAt, plannedStart, plannedEnd, assigneeId, assigneeName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { $ref: '#/components/schemas/Title' }
+        requester: { type: string, minLength: 1, maxLength: 120 }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { type: string, format: date-time }
+        plannedStart:
+          anyOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        plannedEnd:
+          anyOf:
+            - $ref: '#/components/schemas/Date'
+            - type: 'null'
+        assigneeId:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        assigneeName: { type: [string, 'null'] }
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required: [scope, materialNeeds, assigneeActive, allowedActions, lines, events]
+          properties:
+            scope: { type: [string, 'null'] }
+            materialNeeds: { type: [string, 'null'] }
+            assigneeActive:
+              type: boolean
+              description: La persona asignada conserva membresía vigente y permiso de ejecución.
+            allowedActions:
+              type: array
+              items: { $ref: '#/components/schemas/Action' }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/OrderLine' }
+            events:
+              type: array
+              items: { $ref: '#/components/schemas/Event' }
+    Material:
+      type: object
+      required: [id, sku, name, unit, isDivisible]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        sku: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        isDivisible: { type: boolean }
+    Warehouse:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        code: { type: string }
+        name: { type: string }
+    Operator:
+      type: object
+      required: [userId, displayName]
+      properties:
+        userId: { $ref: '#/components/schemas/Id' }
+        displayName: { type: string }
+    Catalog:
+      type: object
+      required: [operators, materials, warehouses]
+      properties:
+        operators:
+          type: array
+          items: { $ref: '#/components/schemas/Operator' }
+        materials:
+          type: array
+          items: { $ref: '#/components/schemas/Material' }
+        warehouses:
+          type: array
+          items: { $ref: '#/components/schemas/Warehouse' }
+    OrderLine:
+      type: object
+      required: [material, warehouse, quantity, reserved, consumed, available, shortage, reservations]
+      properties:
+        material: { $ref: '#/components/schemas/Material' }
+        warehouse: { $ref: '#/components/schemas/Warehouse' }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        reserved: { $ref: '#/components/schemas/Quantity' }
+        consumed: { $ref: '#/components/schemas/Quantity' }
+        available:
+          description: Saldo disponible con permiso de planificación o lectura de inventario.
+          anyOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+        shortage:
+          description: Faltante en ASIGNADA con permiso de planificación o lectura de inventario.
+          anyOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+        reservations:
+          type: array
+          description: Reservas de esta línea con remanente positivo.
+          items: { $ref: '#/components/schemas/Reservation' }
+    Reservation:
+      type: object
+      required: [id, remaining]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        remaining: { $ref: '#/components/schemas/Quantity' }
+    Event:
+      type: object
+      required: [version, action, actorUserId, actorName, createdAt, assigneeName, note, fromStatus, toStatus, movements]
+      properties:
+        version: { $ref: '#/components/schemas/Version' }
+        action:
+          anyOf:
+            - { type: string, const: create }
+            - $ref: '#/components/schemas/Action'
+        actorUserId: { $ref: '#/components/schemas/Id' }
+        actorName: { type: string }
+        createdAt: { type: string, format: date-time }
+        assigneeName: { type: [string, 'null'] }
+        note:
+          type: [string, 'null']
+          description: Resultado, motivo o conformidad cuando corresponde a la acción.
+        fromStatus:
+          anyOf:
+            - $ref: '#/components/schemas/Status'
+            - type: 'null'
+        toStatus: { $ref: '#/components/schemas/Status' }
+        movements:
+          type: array
+          items: { $ref: '#/components/schemas/Movement' }
+    Movement:
+      type: object
+      required: [id, materialId, warehouseId, kind, quantity, reservationId]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+          description: Identificador del movimiento en el Kardex.
+        materialId: { $ref: '#/components/schemas/Id' }
+        warehouseId: { $ref: '#/components/schemas/Id' }
+        kind: { type: string, enum: [RESERVE, CONSUME, RELEASE] }
+        quantity: { $ref: '#/components/schemas/Quantity' }
+        reservationId: { $ref: '#/components/schemas/Id' }
+    Problem:
+      type: object
+      required: [code, message, correlationId]
+      description: Error devuelto por el módulo de órdenes de trabajo.
+      properties:
+        code: { type: string, pattern: '^[A-Z_]+$' }
+        message: { type: string }
+        correlationId: { $ref: '#/components/schemas/Id' }
+      examples:
+        - code: STALE_VERSION
+          message: La orden cambió. Revisá la versión actual antes de decidir.
+          correlationId: bd781cca-4191-4188-9f01-ebcb8a6ad778

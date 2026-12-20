@@ -14,6 +14,8 @@ Los recortes propuestos permiten comprobar el circuito con una sola unidad por m
 
 ## Aceptación del MVP
 
+Usá esta lista para repetir la evaluación en cada instalación candidata. El informe registra los resultados y las limitaciones de v0.6.0. [Evidencia del MVP](../testing/v0.6.0.md).
+
 - [ ] Desde una instalación limpia, crear o cargar dos organizaciones ficticias y perfiles con distintos permisos. La misma persona puede tener funciones diferentes en cada empresa.
 - [ ] Ejecutar la [demo de aceptación](../testing/testing-strategy.md) por la web y explicar las entregas, la reserva ganadora, el consumo y el saldo final desde el historial.
 - [ ] Repetir los casos RF-01 a RF-11 con evidencia según su nivel. Un replay, un rechazo de permiso o un fallo antes del commit no pueden duplicar el movimiento.

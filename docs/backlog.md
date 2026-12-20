@@ -1,6 +1,6 @@
 # Backlog priorizado
 
-Todas las tareas están pendientes al abrir la Fase 0 a revisión. Los identificadores son locales a este documento. Se podrán reutilizar en títulos de issues y PR sin depender de la numeración de GitHub.
+NEX-01 a NEX-12 están integradas en `main`. NEX-13 y NEX-14 componen la candidata v0.6.0. NEX-15 a NEX-22 registran los incrementos planificados. Los identificadores se pueden reutilizar en issues y PR. [Evidencia de NEX-13 y NEX-14](testing/v0.6.0.md).
 
 **P0** cubre la ruta hasta el MVP y la seguridad e integridad de cada incremento. **P1** incorpora el circuito industrial y su estabilización rumbo a v1.0.0. **P2** requiere justificar una necesidad adicional. Cada fila puede dividirse en PR pequeños sin alterar su condición de aceptación.
 

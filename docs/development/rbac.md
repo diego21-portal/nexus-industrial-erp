@@ -17,6 +17,17 @@ Cada cuenta puede tener un rol distinto en cada organización. Al crear una empr
 
 `PURCHASES_READ` permite consultar proveedores, órdenes y el catálogo necesario para comprar. `PURCHASES_MANAGE` habilita proveedores, borradores y envíos. `PURCHASES_APPROVE` habilita decisiones de supervisión, sujetas al límite configurado para la persona. `PURCHASES_RECEIVE` permite registrar recepciones. Cada permiso de escritura habilita también la lectura de compras. El propietario configura los límites por persona. La revocación de una membresía también retira su límite. [Guía de compras](purchases.md).
 
+## Permisos de órdenes de trabajo
+
+| Permiso | Acciones |
+| --- | --- |
+| `WORK_ORDERS_READ` | Listar y abrir las OT de la empresa, con su historial. |
+| `WORK_ORDERS_PLAN` | Crear, evaluar, planificar, asignar, reservar y liberar reservas antes del inicio. Incluye lectura. |
+| `WORK_ORDERS_SUPERVISE` | Aprobar, devolver a ejecución, cerrar y cancelar antes del inicio. Reasignar una OT asignada o en ejecución si el operario pierde acceso. Incluye lectura. |
+| `WORK_ORDERS_EXECUTE` | Ver las OT propias, iniciarlas, consumir, liberar sobrantes y entregar el resultado a control. |
+
+Quien tiene lectura general y ejecución puede leer todas las OT, pero sigue necesitando ser el operario asignado para ejecutar una. El propietario tiene todos los permisos de la empresa y también está sujeto a la asignación para ejecutar. La planificación permite consultar faltantes de los materiales de la OT. Consultar el inventario completo requiere su propio permiso. [Reglas de OT](../requirements/SRS.md#4-orden-de-trabajo) · [Contrato](../api/work-orders.openapi.yaml).
+
 ## Probar el cambio entre empresas
 
 1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).
@@ -45,4 +56,4 @@ La migración agrega las tablas y columnas de roles. Las membresías previas con
 
 ## Verificaciones
 
-Con el build listo y las migraciones aplicadas en un PostgreSQL descartable con ambos roles técnicos, ejecutá `pnpm --filter @nexus/api test:rbac` y `pnpm --filter @nexus/api test:rls` con `NEXUS_IDENTITY_TEST_DB=disposable` y las dos URLs de base de ese entorno. La CI corre ambos comandos después de probar la migración y el contrato de identidad. La decisión sobre la política de filas está en el [ADR 0004](../adr/0004-tenancy.md).
+Con el build listo y las migraciones aplicadas en un PostgreSQL descartable con ambos roles técnicos, ejecutá `pnpm --filter @nexus/api test:rbac` y `pnpm --filter @nexus/api test:rls` con `NEXUS_IDENTITY_TEST_DB=disposable` y las dos URLs de base de ese entorno. La CI corre ambos comandos después de probar la migración y el contrato de identidad. La suite `test:work-orders` añade revocación durante la ejecución, reasignación y aislamiento del historial. La decisión sobre la política de filas está en el [ADR 0004](../adr/0004-tenancy.md).

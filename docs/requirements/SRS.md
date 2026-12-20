@@ -1,25 +1,25 @@
 # SRS · Comportamiento del MVP
 
-Especificación propuesta para v0.6.0. Las reglas de negocio siguientes permiten diseñar contratos y pruebas. Los nombres de rutas, esquema físico y tiempos de sesión se fijarán durante la implementación. Ver [requisitos funcionales](functional-requirements.md) y [calidad](non-functional-requirements.md).
+Especificación del MVP v0.6.0. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml).
 
 ## 1. Identidad y autorización
 
 La identidad es global. El usuario elige una organización entre sus membresías activas. La API vuelve a comprobar sesión, pertenencia, permiso y alcance del objeto para cada operación, incluido recuperar un resultado previo. Un cambio de empresa cancela o descarta las consultas anteriores y limpia formularios y cachés de la vista.
 
-Los perfiles de demo agrupan permisos que concede una membresía. Administrar miembros no otorga por sí solo capacidad para aprobar o recibir. Para las pruebas se proponen estas responsabilidades.
+Los perfiles de demo agrupan permisos que concede una membresía. Administrar miembros no otorga por sí solo capacidad para aprobar o recibir. Los perfiles sintéticos del recorrido tienen estas responsabilidades.
 
 | Perfil | Acciones dentro de la organización |
 | --- | --- |
 | Administración | Mantener membresías, roles y límites de aprobación. Revocar accesos. |
 | Compras | Mantener proveedores, crear y enviar OC, cancelar borradores propios. |
-| Supervisión | Aprobar o rechazar OC dentro de su límite y cancelar OC sin ingresos. Aprobar, controlar, devolver, reasignar, cerrar o cancelar OT y consultar auditoría. |
-| Depósito | Mantener materiales y depósitos, ingresar, retirar, recibir y consultar movimientos. |
+| Supervisión | Aprobar o rechazar OC dentro de su límite y cancelar OC sin ingresos. Aprobar, controlar, devolver, reasignar, cerrar o cancelar OT y consultar su historial. |
+| Depósito | Recibir compras y consultar inventario. El permiso de gestión de inventario también habilita catálogo y movimientos manuales. |
 | Oficina técnica | Solicitar, evaluar, planificar, asignar OT y reservar o liberar materiales de las OT asignadas. |
 | Operación | Iniciar la OT propia, consumir lo reservado, liberar remanentes y pasarla a control. |
 
 La ausencia de permiso deniega la acción. Los datos de otra organización se excluyen de búsquedas, totales, historial y documentos individuales. Las sesiones y los límites de confianza se detallan en [Seguridad](../security/security-strategy.md).
 
-En v0.3.0, el propietario conserva la administración de roles. Puede asignar, a un miembro vigente, un rol para leer el equipo o para gestionar miembros básicos de esa empresa. Se vuelve a comprobar el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
+El propietario administra los roles y puede delegar permisos de miembros, inventario, compras y OT. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
 
 ## 2. Materiales y cantidades
 
@@ -31,7 +31,7 @@ En v0.3.0, el propietario conserva la administración de roles. Puede asignar, a
 
 ## 3. Orden de compra
 
-Una OC pertenece a un proveedor. Cada línea identifica material, cantidad y precio unitario positivo. Para la demo se propone una moneda por organización con dos decimales. Redondear el importe de cada línea a centavos, con mitades hacia arriba. El total es la suma de las líneas. Se comparará con el límite vigente del aprobador en esa moneda.
+Una OC pertenece a un proveedor. Cada línea identifica material, cantidad y precio unitario positivo. El MVP opera con ARS y dos decimales. Redondear el importe de cada línea a centavos, con mitades hacia arriba. El total es la suma de las líneas. La API lo compara con el límite vigente del aprobador.
 
 | Origen | Destino | Condiciones y efecto |
 | --- | --- | --- |
@@ -45,12 +45,14 @@ Una aprobación no mueve stock. En una recepción, validar la suma por línea co
 
 ## 4. Orden de trabajo
 
+La reserva, el consumo y la liberación se registran por material y depósito. Reservar una OT intenta cubrir todos los faltantes en un solo commit. Si una línea carece de stock suficiente, se conservan las reservas anteriores y el detalle permite revisar el faltante.
+
 | Origen | Destino | Responsable y condición |
 | --- | --- | --- |
 | Nueva | `SOLICITADA` | Oficina técnica identifica trabajo, prioridad y solicitante. |
 | `SOLICITADA` | `EVALUADA` | Oficina técnica registra alcance y necesidades de material. |
 | `EVALUADA` | `APROBADA` | Supervisión autoriza el trabajo. |
-| `APROBADA` | `PLANIFICADA` | Oficina técnica define fechas ordenadas y materiales requeridos. Se admite trabajo sin materiales. |
+| `APROBADA` | `PLANIFICADA` | Oficina técnica define fechas ordenadas y hasta 50 líneas, una por material y depósito. Se admite trabajo sin materiales. |
 | `PLANIFICADA` | `ASIGNADA` | Oficina técnica designa un operario con membresía y permiso vigentes. Solo en este estado se crean reservas. |
 | `ASIGNADA` | `EN_EJECUCION` | El operario asignado inicia con los materiales requeridos reservados. Se habilita consumo explícito. |
 | `EN_EJECUCION` | `EN_CONTROL` | El operario registra el resultado. Cada remanente debe consumirse o liberarse antes de cerrar. |
@@ -60,20 +62,20 @@ Una aprobación no mueve stock. En una recepción, validar la suma por línea co
 
 No se aceptan transiciones distintas a las listadas. `CERRADA` y `CANCELADA` son terminales. Para resolver un remanente detectado en control, devolver a ejecución.
 
-Si el operario pierde acceso con la OT asignada o en ejecución, supervisión puede reasignarla sin cambiar su estado. Verificar la versión de la OT y la membresía y permisos del sustituto. Incrementar la versión y registrar el cambio de responsable, conservando consumos y reservas. El operario anterior pierde el acceso al trabajo.
+Si el operario pierde acceso con la OT asignada o en ejecución, supervisión puede reasignarla sin cambiar su estado. Verificar la versión de la OT y la membresía y permisos del sustituto. Incrementar la versión y registrar el cambio de responsable, conservando consumos y reservas. El operario anterior deja de poder ejecutar la OT. La lectura general requiere un permiso independiente.
 
-Cada transición exige la versión esperada y registra origen, destino, actor, instante y motivo aplicable. Una modificación simultánea sobre la misma versión obliga a releer la OT. Ver [secuencias de transacción](../architecture/sequences.md).
+Cada comando sobre una OT existente exige la versión esperada. El historial registra versión, origen, destino, actor, instante, nota y movimientos vinculados cuando corresponda. Una modificación simultánea sobre la misma versión obliga a releer la OT. Ver [secuencias de transacción](../architecture/sequences.md).
 
 ## 5. Comandos, respuestas y reintentos
 
-Los comandos que crean movimientos, transiciones o recepciones reciben una clave de idempotencia por intención del usuario. Al reintentar por pérdida de respuesta, conservar la clave y el contenido.
+Los comandos de OT, recepciones de compra y movimientos manuales reciben un `requestId` por intención del usuario. Al reintentar por pérdida de respuesta, conservar la clave y el contenido.
 
 1. Validar entrada y autorización vigentes. Reclamar la clave por organización, actor y operación, asociada a la huella del destino y los datos normalizados.
 2. Devolver el resultado confirmado si coincide la huella, antes de evaluar otra vez el estado o versión actual del documento. Rechazar cambios de contenido para la misma clave. Dos intentos idénticos simultáneos deben observar un solo efecto.
 3. Para una intención nueva, evaluar los límites y el estado dentro de la transacción. Confirmar modificación, movimientos, historial aplicable, resultado y auditoría juntos. Un rollback no deja la clave consumida ni un éxito registrado.
 4. Ante un conflicto, actualizar la vista y permitir una nueva decisión. Si se desconoce el resultado por un corte de red, reintentar con la clave original. Una nueva clave representa otra operación. Prevenir comprobantes duplicados con claves distintas requiere acordar una referencia externa única del proveedor.
 
-| HTTP propuesto | Significado y tratamiento en la web |
+| HTTP | Significado y tratamiento en la web |
 | --- | --- |
 | `200` / `201` | Éxito o creación. Mostrar la referencia confirmada. Un replay autorizado devuelve el resultado original. |
 | `400` | Formato o cantidad inválida. Identificar el campo para corregirlo. |
@@ -82,4 +84,4 @@ Los comandos que crean movimientos, transiciones o recepciones reciben una clave
 | `409` | Conflicto de estado, versión, duplicado, clave reutilizada con otra huella, sobreentrega o stock insuficiente. |
 | `429` / `5xx` | Limitar reintentos o indicar indisponibilidad. Mostrar referencia de seguimiento sin detalles internos. |
 
-La API usará un código de error estable y un identificador de correlación. La web podrá traducirlo y distinguir carga, lista vacía, rechazo, fallo recuperable y éxito. Los contratos concretos se versionarán en OpenAPI.
+La API de OT responde con un código de error y un identificador de correlación. La web distingue carga, lista vacía, rechazo, fallo recuperable y éxito. La respuesta de cada comando confirmado es un recibo con `id`, `version`, `status` y `requestId`. Para consultar el estado vigente, volver a pedir el detalle. [Esquemas y rutas](../api/work-orders.openapi.yaml).

@@ -8,7 +8,7 @@ El monto de esta entrega se expresa en ARS. Cada línea usa una cantidad de hast
 
 | Estado actual | Acción y resultado |
 | --- | --- |
-| Borrador | La persona creadora puede editar, enviar con al menos una línea o cancelar con motivo. |
+| Borrador | La persona creadora con permiso de gestión puede editar o cancelar con motivo. Una persona con permiso de gestión de compras puede enviarlo con al menos una línea. |
 | Pendiente | Supervisión puede aprobar o rechazar, con un límite igual o superior al total. El rechazo requiere un motivo. Supervisión puede cancelar con motivo. |
 | Aprobada | Depósito puede recibir. Supervisión puede cancelar con motivo mientras siga aprobada. |
 | Parcial | Depósito puede seguir recibiendo cantidades pendientes. |

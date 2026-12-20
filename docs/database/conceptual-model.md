@@ -1,11 +1,11 @@
 # Modelo conceptual de datos
 
-Propuesta para el MVP. El modelo describe qué relaciones y reglas deben sobrevivir a cambios en la aplicación. El esquema físico y las migraciones se diseñarán desde `apps/api/prisma` en las entregas correspondientes.
+Modelo conceptual del MVP v0.6.0. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
 
 ## Identidad y pertenencia
 
 - Un usuario puede tener varias sesiones y pertenecer a varias organizaciones. Una membresía vincula exactamente un usuario y una organización. El par es único y mantiene su estado de acceso.
-- Cada organización administra sus roles. Las membresías reciben roles de su organización mediante una relación muchos a muchos. Cada rol obtiene permisos de un catálogo común mediante otra relación muchos a muchos.
+- Cada organización administra sus roles personalizados. Una membresía activa puede tener un rol personalizado de esa empresa. El rol declara permisos de un catálogo común. El propietario tiene su propia membresía con permisos fijos.
 - Una sesión identifica al usuario. Para cada operación empresarial se comprueba que la membresía siga activa y tenga permiso en la organización elegida.
 
 ## Compras, inventario y trabajo
@@ -25,12 +25,17 @@ erDiagram
     DEPOSITO ||--o{ SALDO : almacena
     SALDO ||--o{ MOVIMIENTO : registra
     SALDO ||--o{ RESERVA : respalda
-    OT ||--o{ RESERVA : solicita
+    OT ||--o{ LINEA_OT : planifica
+    MATERIAL ||--o{ LINEA_OT : requiere
+    DEPOSITO ||--o{ LINEA_OT : abastece
+    LINEA_OT |o--o{ RESERVA : solicita
     OT ||--|{ HISTORIAL_OT : conserva
+    HISTORIAL_OT |o--o{ MOVIMIENTO : origina
+    HISTORIAL_OT ||--|| AUDITORIA_OT : vincula
     MEMBRESIA ||--o{ HISTORIAL_OT : ejecuta
 ```
 
-Cada línea de recepción origina exactamente un ingreso. Una referencia única desde el movimiento a la línea impide duplicarlo. Los movimientos ajenos a compras, como una reserva, carecen de esa referencia.
+Cada línea de recepción referencia un único ingreso. Una restricción única impide vincular el mismo movimiento a dos líneas de recepción. Una reserva de OT enlaza la línea que planificó el insumo y sus movimientos enlazan el evento de OT correspondiente. Las reservas internas anteriores a v0.6.0 conservan su origen histórico.
 
 | Entidad | Reglas que debe preservar |
 | --- | --- |
@@ -38,17 +43,17 @@ Cada línea de recepción origina exactamente un ingreso. Una referencia única 
 | OC y líneas | Un proveedor por OC. Cada línea fija material y cantidad solicitada positiva. Solo un borrador puede prepararse sin líneas. Conservar decisiones de aprobación con actor y fecha. |
 | Recepción | Debe corresponder a una OC habilitada. Cada renglón indica línea de esa misma OC, depósito destino y cantidad positiva. El acumulado confirmado por línea nunca supera lo pedido. |
 | OT e historial | La OT guarda estado actual, responsable cuando corresponda y versión. Conservar cada cambio con versión única por OT, origen, destino, actor, fecha y motivo cuando corresponda. |
-| Reserva | Vincula una OT con un saldo. Cantidad inicial positiva, consumo y liberación acumulados no negativos. La suma de ambos nunca supera la reserva inicial. |
-| Auditoría | Registrar organización, actor, acción, entidad, instante y correlación de cada cambio confirmado. El historial de una OT explica su evolución. La auditoría permite revisar acciones de distintos módulos. |
+| Reserva | Afecta a una posición de saldo y puede corresponder a una línea de OT. Tiene una cantidad inicial positiva y un remanente entre cero y esa cantidad. |
+| Auditoría | Registra organización, actor, acción e instante. La auditoría de OT enlaza su evento, que identifica la orden, la versión y los movimientos. |
 | Idempotencia | Unicidad por organización, actor, operación y clave. Conservar huella de la solicitud y resultado mínimo para reconocer reintentos autorizados. |
 
 ## Claves y aislamiento
 
-Propuesta de identificadores internos UUID. Cada entidad de negocio incluye `organization_id` obligatorio y una clave candidata `(organization_id, id)`. Usar referencias compuestas en las relaciones internas. Por ejemplo, una reserva referencia tanto `(organization_id, work_order_id)` como `(organization_id, balance_id)`. Si la OT y el saldo pertenecen a empresas distintas, una de las referencias debe fallar.
+Los identificadores internos usan UUID. Las claves compuestas acotan las relaciones a una organización. Una línea de OT identifica orden, material y depósito. Una reserva vinculada a OT referencia esa línea con `(organization_id, work_order_id, material_id, warehouse_id)`. El saldo se identifica por organización, material y depósito.
 
-En las líneas de recepción conviene compartir también la OC en ambas referencias para impedir mezclar líneas de órdenes distintas de la misma empresa. Validar que el material de la línea coincida con el del saldo destino. Conservar las referencias históricas al desactivar materiales, depósitos o membresías.
+Las líneas de recepción llevan la OC en sus referencias para impedir mezclar líneas de órdenes distintas de una misma empresa. Las referencias a membresías permiten conservar actor y asignación históricos tras una revocación.
 
-El rol de aplicación tendrá permisos de operación acotados. Otro rol aplicará migraciones. RLS queda sujeto a una prueba de aislamiento con Prisma, contexto por transacción, conexiones reutilizadas y el rol real de la API.
+El rol de aplicación tiene permisos acotados sobre las tablas y columnas de negocio. Otro rol aplica migraciones. El ensayo de RLS con Prisma y conexiones reutilizadas usa tablas de prueba. [ADR de aislamiento](../adr/0004-tenancy.md).
 
 ## Saldos y movimientos
 
@@ -70,7 +75,7 @@ Las restricciones de fila cubren límites locales. Las [transacciones de negocio
 
 ## Índices y conciliación
 
-Además de las claves únicas, evaluar índices por organización y saldo con fecha e identificador para el Kardex, por organización y OT para reservas, y por organización y línea de OC para recepciones. Medir consultas y costo de escritura con datos representativos antes de agregar índices adicionales.
+Los índices sostienen las búsquedas por empresa y fecha en el Kardex, empresa y orden en las reservas y empresa y línea de OC en las recepciones. Los listados de OT tienen índices por empresa y por empresa y operario asignado, ambos con orden por fecha e identificador. [Medición de v0.6.0](../testing/v0.6.0.md).
 
 Para cada organización, depósito y material, partir de cero y registrar el saldo inicial como entrada si lo hubiera. Comparar la suma de los cambios físicos con el físico actual. Comparar la suma de los cambios reservados con el reservado actual y con los remanentes de las reservas. Ante diferencias, identificar documentos y movimientos afectados antes de corregir. La [demo de aceptación](../testing/testing-strategy.md) debe terminar con las tres comprobaciones consistentes.
 

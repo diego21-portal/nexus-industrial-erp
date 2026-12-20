@@ -10,6 +10,7 @@
 | Web | React 19.3.1, Vite 8.4.2 y plugin React 6.3.1 |
 | API | NestJS 12.6.3 y Prisma CLI, cliente y adaptador PostgreSQL 7.10.1 |
 | Base de desarrollo y CI | Imagen oficial `postgres:18.7-bookworm` |
+| Demo automatizada | Playwright 1.66.1 y axe 4.14.1 |
 
 Comprobá que el CLI de Docker pueda consultar el motor con `docker info`. Solo PostgreSQL corre en Compose. Node ejecuta la web y la API en la máquina de desarrollo. Prisma 7.10.1 rechazó Node 26 durante su script de instalación. El workspace y CI usan la rama 24 LTS. [Release de Node.js 24.24.0](https://nodejs.org/en/blog/release/v24.24.0) · [Requisitos de Prisma 7](https://www.prisma.io/docs/orm/v7/reference/system-requirements) · [Requisitos de Vite](https://vite.dev/guide/) · [Requisitos de NestJS](https://docs.nestjs.com/first-steps).
 
@@ -32,7 +33,7 @@ El workspace permite los scripts de instalación de Prisma y sus motores para la
 2. En otra terminal, ejecutá `pnpm dev:web`. Vite recarga cambios en la web. Su proxy reenvía `/api/`, `/health/live` y `/health/ready` a la API local, con el mismo `API_PORT`.
 3. Abrí [Nexus local](http://127.0.0.1:5173). La vista de estado indica la conectividad. Para entrar al sistema, [creá una cuenta de demo](identity.md#provisionar-cuentas-locales).
 
-La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes de identidad, roles, inventario y compras sin recrear el volumen. Al actualizar a v0.5.0, los roles personalizados conservan sus permisos. El propietario puede conceder acceso a compras y configurar límites de aprobación. Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
+La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes conservando el volumen. La v0.6.0 agrega órdenes de trabajo y conserva los roles, saldos, movimientos y compras existentes. Un propietario puede conceder los permisos de OT a cada perfil. Si tenés datos que querés conservar, hacé una copia antes de migrar y seguí la [guía de actualización y recuperación](upgrade-v0.6.md). Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
 
 Para detener el entorno, interrumpí ambos procesos de Node y ejecutá `docker compose stop db`. El volumen conserva el estado.
 
@@ -59,4 +60,18 @@ pnpm test
 pnpm build
 ```
 
-Las pruebas del workspace cubren el contrato HTTP y los clientes web. La CI arranca PostgreSQL real, aplica las migraciones y comprueba sesiones, autorización por organización, concurrencia de inventario, aprobación y recepción de compras y la prueba aislada de RLS. [Workflow del repositorio](../../.github/workflows/ci.yml).
+La CI aplica las migraciones sobre PostgreSQL real y comprueba sesiones, permisos por empresa, inventario, compras, OT, conciliación del historial y el experimento de RLS aislado. Playwright ejecuta la [demo del MVP](../demo/README.md). [Workflow del repositorio](../../.github/workflows/ci.yml).
+
+Para probar la demo en Chromium, usá una base local descartable ya migrada y liberá los puertos 3106 y 4173. Ejecutá desde la raíz:
+
+```powershell
+pnpm build
+pnpm exec playwright install --only-shell chromium
+$env:NEXUS_IDENTITY_TEST_DB = 'disposable'
+pnpm test:e2e
+Remove-Item Env:NEXUS_IDENTITY_TEST_DB
+```
+
+En Bash, la variable se puede limitar al comando con `NEXUS_IDENTITY_TEST_DB=disposable pnpm test:e2e`. Playwright lanza su API y web y escribe capturas en `test-results/`. En Linux, si el navegador informa bibliotecas ausentes, instalá los requisitos con `pnpm exec playwright install --with-deps --only-shell chromium`. Si el contenedor de PostgreSQL informa que el script de inicio no es legible, comprobá el permiso de lectura de `infrastructure/docker/init-postgres.sh` antes de reiniciarlo.
+
+Los procedimientos y resultados de esta versión están en el [informe de QA](../testing/v0.6.0.md).
