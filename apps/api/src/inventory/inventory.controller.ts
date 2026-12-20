@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service.js';
 import { InventoryService } from './inventory.service.js';
 
@@ -57,9 +57,10 @@ export class InventoryController {
   async listBalances(
     @Req() request: IncomingMessage,
     @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Query('page') page?: unknown,
   ) {
     const { userId } = await this.auth.requireSession(request);
-    return this.inventory.listBalances(userId, organizationId);
+    return this.inventory.listBalances(userId, organizationId, page);
   }
 
   @Get('movements')

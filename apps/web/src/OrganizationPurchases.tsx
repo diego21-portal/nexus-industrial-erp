@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { hasStatus, identityErrorMessage } from './identity-api';
 import type { Member, OrganizationPermission } from './identity-api';
-import { ApprovalLimitForm, PurchaseDraftForm, PurchaseReceiptForm, displayDecimal, pendingQuantity } from './PurchaseForms';
+import { ApprovalLimitForm, PurchaseDraftForm, PurchaseReceiptForm, pendingQuantity } from './PurchaseForms';
+import { displayDecimal } from './decimal';
 import { purchasesApi } from './purchases-api';
 import type { DraftInput, OrderStatus, PurchaseDetail, PurchaseOrder, PurchaseSnapshot, ReceiptInput } from './purchases-api';
 

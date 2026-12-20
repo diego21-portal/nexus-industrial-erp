@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,7 +8,8 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { Prisma, type StockMovement } from '../generated/prisma/client.js';
-import { effectiveOrganizationPermissions } from '../organizations/organization-permissions.js';
+import { pageNumber, pageSize } from '../validation/input.js';
+import { activePermissions } from '../organizations/membership-access.js';
 import {
   manualMovementInput,
   materialInput,
@@ -26,6 +28,12 @@ interface StockKey {
   materialId: string;
   warehouseId: string;
 }
+
+type WorkOrigin = { orderId: string; eventId: string };
+type WorkMovement = { amount: Prisma.Decimal } & (
+  | { kind: 'RESERVE' }
+  | { kind: 'CONSUME' | 'RELEASE'; reservationId: string }
+);
 
 const movementEffects = {
   IN: { physical: 1, reserved: 0 },
@@ -94,12 +102,14 @@ export class InventoryService {
     }
   }
 
-  listBalances(actorUserId: string, organizationId: string) {
+  listBalances(actorUserId: string, organizationId: string, page?: unknown) {
     return this.withAccess(actorUserId, organizationId, 'INVENTORY_READ', async (transaction) => {
       const rows = await transaction.stockBalance.findMany({
         where: { organizationId },
         select: { materialId: true, warehouseId: true, physical: true, reserved: true },
         orderBy: [{ materialId: 'asc' }, { warehouseId: 'asc' }],
+        // v0.5 clients use the whole snapshot. Paging is opt-in.
+        ...(page === undefined ? {} : { skip: (pageNumber(page) - 1) * pageSize, take: pageSize }),
       });
       return rows.map(({ materialId, warehouseId, physical, reserved }) => ({
         materialId,
@@ -156,6 +166,32 @@ export class InventoryService {
     return this.commitMovement(transaction, key, actorUserId, command, null);
   }
 
+  // The caller holds the OT lock and has verified the assignment, permission and version.
+  // Use one movement UUID per line, all tied to the same immutable command receipt.
+  async postWorkMovement(
+    transaction: Prisma.TransactionClient,
+    key: StockKey,
+    actorUserId: string,
+    origin: WorkOrigin,
+    movement: WorkMovement,
+  ) {
+    const input = { quantity: movement.amount.toFixed(3), requestId: randomUUID() };
+    const command = movement.kind === 'RESERVE'
+      ? reserveCommand({ ...input, materialId: key.materialId, warehouseId: key.warehouseId })
+      : settleCommand(movement.kind, { ...input, reservationId: movement.reservationId });
+    const material = await transaction.material.findFirst({
+      where: { organizationId: key.organizationId, id: key.materialId },
+      select: { isDivisible: true },
+    });
+    if (!material) throw new NotFoundException('Material no encontrado.');
+    this.requireDivisibleQuantity(material.isDivisible, command.amount);
+    if (!await this.lockBalance(transaction, key, false)) {
+      throw new ConflictException('El stock disponible es insuficiente para esta operación.');
+    }
+    const reservationId = movement.kind === 'RESERVE' ? null : movement.reservationId;
+    return this.commitMovement(transaction, key, actorUserId, command, reservationId, origin);
+  }
+
   private requireDivisibleQuantity(isDivisible: boolean, amount: Prisma.Decimal) {
     if (!isDivisible && !amount.isInteger()) {
       throw new BadRequestException('La unidad de este material solo admite cantidades enteras.');
@@ -170,39 +206,13 @@ export class InventoryService {
   ): Promise<T> {
     const writing = permission === 'INVENTORY_MANAGE';
     return this.database.getClient().$transaction(async (transaction) => {
-      if (writing) await this.lockWritePermission(transaction, actorUserId, organizationId);
-      const membership = await transaction.membership.findFirst({
-        where: { userId: actorUserId, organizationId, revokedAt: null },
-        select: { role: true, customRole: { select: { permissions: true } } },
-      });
-      if (!membership) throw new NotFoundException('Organización no encontrada.');
-      if (!effectiveOrganizationPermissions(membership).includes(permission)) {
+      const permissions = await activePermissions(transaction, organizationId, actorUserId, writing ? 'write' : 'read');
+      if (!permissions) throw new NotFoundException('Organización no encontrada.');
+      if (!permissions.includes(permission)) {
         throw new ForbiddenException('Tu membresía no tiene permiso para esta operación de inventario.');
       }
       return operation(transaction);
     }, { isolationLevel: writing ? 'ReadCommitted' : 'RepeatableRead' });
-  }
-
-  private async lockWritePermission(
-    transaction: Prisma.TransactionClient,
-    actorUserId: string,
-    organizationId: string,
-  ) {
-    // Keep membership and role permissions stable while the stock change commits.
-    const [membership] = await transaction.$queryRaw<{ customRoleId: string | null }[]>`
-      SELECT custom_role_id AS "customRoleId"
-      FROM memberships
-      WHERE user_id = ${actorUserId}::uuid AND organization_id = ${organizationId}::uuid AND revoked_at IS NULL
-      FOR SHARE
-    `;
-    if (!membership) throw new NotFoundException('Organización no encontrada.');
-    if (membership.customRoleId !== null) {
-      await transaction.$queryRaw`
-        SELECT id FROM organization_roles
-        WHERE id = ${membership.customRoleId}::uuid AND organization_id = ${organizationId}::uuid
-        FOR SHARE
-      `;
-    }
   }
 
   private async applyMovement(actorUserId: string, organizationId: string, command: StockCommand) {
@@ -235,10 +245,11 @@ export class InventoryService {
     actorUserId: string,
     command: StockCommand,
     reservationId: string | null,
+    origin?: WorkOrigin,
   ) {
     if (reservationId !== null) {
       const changed = await transaction.stockReservation.updateMany({
-        where: { ...key, id: reservationId, remaining: { gte: command.amount } },
+        where: { ...key, id: reservationId, workOrderId: origin?.orderId ?? null, remaining: { gte: command.amount } },
         data: { remaining: { decrement: command.amount } },
       });
       if (changed.count !== 1) throw new ConflictException('La cantidad supera el remanente de la reserva.');
@@ -251,7 +262,7 @@ export class InventoryService {
 
     const reservation = command.kind === 'RESERVE'
       ? await transaction.stockReservation.create({
-        data: { ...key, quantity: command.amount, remaining: command.amount },
+        data: { ...key, quantity: command.amount, remaining: command.amount, workOrderId: origin?.orderId },
         select: { id: true },
       })
       : null;
@@ -263,7 +274,8 @@ export class InventoryService {
         quantity: command.amount,
         physicalDelta,
         reservedDelta,
-        reason: command.reason,
+        reason: origin ? 'OT ' + origin.orderId : command.reason,
+        workOrderEventId: origin?.eventId,
         requestId: command.requestId,
         reservationId: reservation?.id ?? reservationId,
       },
@@ -276,7 +288,7 @@ export class InventoryService {
     let reservationId: string | null = null;
     if ('reservationId' in command) {
       const reservation = await transaction.stockReservation.findFirst({
-        where: { organizationId, id: command.reservationId },
+        where: { organizationId, id: command.reservationId, workOrderId: null },
         select: { id: true, materialId: true, warehouseId: true },
       });
       if (!reservation) throw new NotFoundException('Reserva no encontrada.');

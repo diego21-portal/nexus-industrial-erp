@@ -1,0 +1,43 @@
+# Historial de cambios
+
+## v0.6.0 · Candidata
+
+### Órdenes de trabajo
+
+- Circuito en español desde la solicitud hasta el cierre, con evaluación, aprobación, fechas, asignación, ejecución, control y cancelación previa al inicio.
+- Permisos de consulta, planificación, supervisión y ejecución por organización. El permiso de ejecución individual da acceso a las OT asignadas a esa persona.
+- Reserva de todos los materiales pendientes en una transacción, consumo y liberación por reserva, y liberación automática al cancelar. El cierre exige cero remanentes abiertos.
+- Historial por versión, actor, fecha y acción, con referencias de movimientos que también se muestran en Kardex.
+- Comandos idempotentes con control de versión. Una solicitud idéntica que ya se confirmó recupera el resultado original si el actor conserva acceso. Una versión desactualizada obliga a releer.
+
+### Demo y verificaciones
+
+- Datos sintéticos para dos empresas y perfiles de compras, supervisión, depósito, oficina técnica y operación.
+- La prueba de integración disputa las mismas unidades con dos conexiones PostgreSQL. Playwright comprueba el recorrido completo, los reintentos al perder una respuesta, los saldos y el cambio de empresa.
+- El contrato OpenAPI documenta las rutas y los datos de OT. [Demo](docs/demo/README.md) · [Evidencia](docs/testing/v0.6.0.md) · [Contrato](docs/api/work-orders.openapi.yaml).
+
+### Actualización desde v0.5.0
+
+- Aplicar `pnpm db:migrate` con el rol `nexus_migrator`. Las migraciones agregan los permisos, las tablas de OT y sus referencias de inventario y auditoría. Los roles personalizados existentes conservan sus permisos. El propietario ya dispone de las capacidades nuevas y puede delegarlas.
+- `GET /inventory/balances` admite `page` opcional, de 25 saldos por página. La consulta sin ese parámetro mantiene el listado completo.
+- Para actualizar datos persistentes, hacer una copia y seguir los pasos de recuperación de QA-12. [Actualización y recuperación](docs/development/upgrade-v0.6.md) · [Ensayo QA-12](docs/testing/v0.6.0.md).
+
+## v0.5.0
+
+- Proveedores, órdenes de compra, aprobación por monto y recepciones parciales y totales vinculadas al Kardex. [Guía de compras](docs/development/purchases.md).
+
+## v0.4.0
+
+- Catálogo, depósitos, saldos, Kardex y operaciones internas de reserva con cantidades exactas. [Guía de inventario](docs/development/inventory.md).
+
+## v0.3.0
+
+- Roles personalizados y permisos por membresía. Prueba separada de políticas por fila en PostgreSQL. [Guía de roles y permisos](docs/development/rbac.md).
+
+## v0.2.0
+
+- Identidad, sesiones, organizaciones y gestión de membresías. [Guía de identidad](docs/development/identity.md).
+
+## v0.1.0
+
+- Workspace, entorno PostgreSQL, estado de servicios y CI. [Arranque local](docs/development/local-setup.md).

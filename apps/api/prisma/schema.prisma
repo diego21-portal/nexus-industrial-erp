@@ -25,6 +25,10 @@ enum OrganizationPermission {
   PURCHASES_MANAGE
   PURCHASES_APPROVE
   PURCHASES_RECEIVE
+  WORK_ORDERS_READ
+  WORK_ORDERS_PLAN
+  WORK_ORDERS_SUPERVISE
+  WORK_ORDERS_EXECUTE
 
   @@map("organization_permission")
 }
@@ -77,6 +81,7 @@ model Organization {
   materials   Material[]
   warehouses  Warehouse[]
   suppliers   Supplier[]
+  workOrders  WorkOrder[]
 
   @@map("organizations")
 }
@@ -110,6 +115,10 @@ model Membership {
   customRole     OrganizationRole? @relation(fields: [organizationId, customRoleId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction)
   activeSessions Session[]
   stockMovements StockMovement[]
+  requestedWorkOrders WorkOrder[] @relation("WorkOrderCreator")
+  assignedWorkOrders WorkOrder[] @relation("WorkOrderAssignee")
+  workOrderEvents WorkOrderEvent[] @relation("WorkOrderActor")
+  workOrderAssignments WorkOrderEvent[] @relation("WorkOrderEventAssignee")
   purchaseOrders PurchaseOrder[]
   purchaseReceipts PurchaseReceipt[]
   purchaseEvents PurchaseOrderEvent[]
@@ -155,6 +164,8 @@ model AuditEvent {
   userId         String?  @map("user_id") @db.Uuid
   organizationId String?  @map("organization_id") @db.Uuid
   subjectUserId  String?  @map("subject_user_id") @db.Uuid
+  workOrderEventId String? @map("work_order_event_id") @db.Uuid
+  workOrderEvent WorkOrderEvent? @relation(fields: [organizationId, workOrderEventId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_work_order_event_fkey")
   targetRoleId   String?  @map("target_role_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -162,6 +173,7 @@ model AuditEvent {
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   subjectUser  User?         @relation("AuditSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
+  @@unique([organizationId, workOrderEventId], map: "audit_events_work_order_event_key")
   @@index([organizationId, createdAt])
   @@index([userId, createdAt])
   @@map("audit_events")
@@ -181,6 +193,7 @@ model Material {
   reservations StockReservation[]
   movements    StockMovement[]
   purchaseOrderLines PurchaseOrderLine[]
+  workOrderLines WorkOrderLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, sku])
@@ -199,6 +212,7 @@ model Warehouse {
   reservations StockReservation[]
   movements    StockMovement[]
   purchaseReceipts PurchaseReceipt[]
+  workOrderLines WorkOrderLine[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -232,7 +246,10 @@ model StockReservation {
   material  Material        @relation(fields: [organizationId, materialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "stock_reservations_material_fkey")
   warehouse Warehouse       @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "stock_reservations_warehouse_fkey")
   movements StockMovement[]
+  workOrderId String? @map("work_order_id") @db.Uuid
+  workOrderLine WorkOrderLine? @relation(fields: [organizationId, workOrderId, materialId, warehouseId], references: [organizationId, orderId, materialId, warehouseId], onDelete: Restrict, onUpdate: NoAction, map: "stock_reservations_work_order_line_fkey")
 
+  @@index([organizationId, workOrderId])
   @@unique([organizationId, id, materialId, warehouseId], map: "stock_reservations_scope_key")
   @@index([organizationId, materialId])
   @@index([organizationId, warehouseId])
@@ -259,6 +276,10 @@ model StockMovement {
   actor       Membership        @relation(fields: [actorUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_actor_fkey")
   reservation StockReservation? @relation(fields: [organizationId, reservationId, materialId, warehouseId], references: [organizationId, id, materialId, warehouseId], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_reservation_fkey")
   purchaseReceiptLine PurchaseReceiptLine?
+  workOrderEventId String? @map("work_order_event_id") @db.Uuid
+  workOrderEvent WorkOrderEvent? @relation(fields: [organizationId, workOrderEventId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "stock_movements_work_order_event_fkey")
+
+  @@index([organizationId, workOrderEventId])
 
   @@unique([organizationId, id])
   @@unique([organizationId, actorUserId, requestId], map: "stock_movements_request_key")
@@ -396,4 +417,99 @@ model PurchaseOrderEvent {
 
   @@index([organizationId, orderId, createdAt, id], map: "purchase_order_events_history_idx")
   @@map("purchase_order_events")
+}
+
+enum WorkOrderStatus {
+  SOLICITADA
+  EVALUADA
+  APROBADA
+  PLANIFICADA
+  ASIGNADA
+  EN_EJECUCION
+  EN_CONTROL
+  CERRADA
+  CANCELADA
+
+  @@map("work_order_status")
+}
+
+enum WorkOrderPriority {
+  BAJA
+  MEDIA
+  ALTA
+  URGENTE
+
+  @@map("work_order_priority")
+}
+
+model WorkOrder {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String            @map("organization_id") @db.Uuid
+  createdByUserId String            @map("created_by_user_id") @db.Uuid
+  title           String            @db.VarChar(160)
+  requester       String            @db.VarChar(120)
+  priority        WorkOrderPriority
+  status          WorkOrderStatus   @default(SOLICITADA)
+  version         Int               @default(1)
+  scope           String?           @db.VarChar(1000)
+  materialNeeds   String?           @map("material_needs") @db.VarChar(1000)
+  plannedStart    DateTime?         @map("planned_start") @db.Date
+  plannedEnd      DateTime?         @map("planned_end") @db.Date
+  assigneeId      String?           @map("assignee_id") @db.Uuid
+  createdAt       DateTime          @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator      Membership       @relation("WorkOrderCreator", fields: [createdByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_creator_fkey")
+  assignee     Membership?      @relation("WorkOrderAssignee", fields: [assigneeId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_assignee_fkey")
+  lines        WorkOrderLine[]
+  events       WorkOrderEvent[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, assigneeId, createdAt(sort: Desc), id(sort: Desc)], map: "work_orders_assigned_idx")
+  @@map("work_orders")
+}
+
+model WorkOrderLine {
+  organizationId String  @map("organization_id") @db.Uuid
+  orderId        String  @map("order_id") @db.Uuid
+  materialId     String  @map("material_id") @db.Uuid
+  warehouseId    String  @map("warehouse_id") @db.Uuid
+  quantity       Decimal @db.Decimal(18, 3)
+
+  order        WorkOrder          @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_lines_order_fkey")
+  material     Material           @relation(fields: [organizationId, materialId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_lines_material_fkey")
+  warehouse    Warehouse          @relation(fields: [organizationId, warehouseId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_lines_warehouse_fkey")
+  reservations StockReservation[]
+
+  @@id([organizationId, orderId, materialId, warehouseId])
+  @@map("work_order_lines")
+}
+
+// Immutable receipt of one confirmed intent. Never replay a mutable detail snapshot.
+model WorkOrderEvent {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  orderId        String           @map("order_id") @db.Uuid
+  actorUserId    String           @map("actor_user_id") @db.Uuid
+  action         String           @db.VarChar(24)
+  requestId      String           @map("request_id") @db.Uuid
+  payloadHash    String           @map("payload_hash") @db.VarChar(64)
+  version        Int
+  fromStatus     WorkOrderStatus? @map("from_status")
+  toStatus       WorkOrderStatus  @map("to_status")
+  assigneeId     String?          @map("assignee_id") @db.Uuid
+  note           String?          @db.VarChar(1000)
+  createdAt      DateTime         @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  order     WorkOrder       @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_events_order_fkey")
+  actor     Membership      @relation("WorkOrderActor", fields: [actorUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_order_events_actor_fkey")
+  assignee  Membership?     @relation("WorkOrderEventAssignee", fields: [assigneeId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_order_events_assignee_fkey")
+  movements StockMovement[]
+  audit     AuditEvent?
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, orderId, version], map: "work_order_events_version_key")
+  @@unique([organizationId, actorUserId, action, requestId], map: "work_order_events_request_key")
+  @@map("work_order_events")
 }

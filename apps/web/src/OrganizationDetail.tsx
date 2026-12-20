@@ -5,6 +5,7 @@ import type { CustomRole, Member, RoleInput } from './identity-api';
 import { canManageMembers, canReadMembers, canRevokeMember, loadOrganizationAccess, membershipLabel } from './organization-access';
 import type { OrganizationAccess } from './organization-access';
 import { OrganizationInventory } from './OrganizationInventory';
+import { OrganizationWorkOrders } from './OrganizationWorkOrders';
 import { OrganizationPurchases } from './OrganizationPurchases';
 import { OrganizationRoles } from './OrganizationRoles';
 
@@ -204,6 +205,10 @@ export function OrganizationDetail({
     );
   }
 
+  const refreshPermissions = useCallback(() => {
+    if (lifetime.current) void readScope(lifetime.current.signal);
+  }, [readScope]);
+
   const data = scope.kind === 'ready' ? scope.data : undefined;
   return (
     <section className="panel organization-detail" aria-labelledby="active-organization-title" aria-busy={busy || scope.kind === 'loading'}>
@@ -214,6 +219,21 @@ export function OrganizationDetail({
         <>
           <p className="role-label">{membershipLabel(data.organization)}</p>
           {feedback && <p className={`feedback feedback--${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
+          {(data.organization.permissions.includes('WORK_ORDERS_READ') || data.organization.permissions.includes('WORK_ORDERS_EXECUTE')) && (
+            <OrganizationWorkOrders
+              key={data.organization.permissions.join('/')}
+              organizationId={organizationId}
+              organizationName={data.organization.name}
+              csrfToken={csrfToken}
+              permissions={data.organization.permissions}
+              busy={busy}
+              startAction={startAccessAction}
+              finishAction={finishAccessAction}
+              onSessionExpired={onSessionExpired}
+              onAccessChange={refreshPermissions}
+              onStockChange={() => setInventoryRevision((revision) => revision + 1)}
+            />
+          )}
           {data.organization.permissions.includes('INVENTORY_READ') && (
             <OrganizationInventory
               organizationId={organizationId}

@@ -12,6 +12,10 @@ const permissionNames: Record<OrganizationPermission, string> = {
   PURCHASES_MANAGE: 'Gestionar proveedores y órdenes',
   PURCHASES_APPROVE: 'Aprobar o rechazar órdenes',
   PURCHASES_RECEIVE: 'Registrar recepciones',
+  WORK_ORDERS_READ: 'Ver todas las órdenes de trabajo',
+  WORK_ORDERS_PLAN: 'Preparar, asignar y reservar materiales',
+  WORK_ORDERS_SUPERVISE: 'Aprobar, reasignar y controlar trabajos',
+  WORK_ORDERS_EXECUTE: 'Ver y ejecutar mis trabajos asignados',
 };
 
 type RoleFormProps = {

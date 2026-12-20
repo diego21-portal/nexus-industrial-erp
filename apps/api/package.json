@@ -1,10 +1,12 @@
 {
   "name": "@nexus/api",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "db:generate": "prisma generate",
     "db:migrate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js migrate deploy",
+    "db:seed-demo": "pnpm run build && node --env-file-if-exists=../../.env integration/demo-data.mjs",
     "db:provision-user": "pnpm run build && node --env-file-if-exists=../../.env integration/provision-user.mjs",
     "build": "pnpm run db:generate && tsc -p tsconfig.json",
     "typecheck": "pnpm run db:generate && tsc -p tsconfig.json --noEmit",
@@ -13,6 +15,9 @@
     "test:rbac": "node --test integration/rbac.mjs",
     "test:inventory": "node --test integration/inventory.mjs",
     "test:purchases": "node --test integration/purchases.mjs",
+    "test:work-orders": "node --test integration/work-orders.mjs",
+    "test:coverage": "node --env-file-if-exists=../../.env --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=**/dist/organizations/*.js --test-coverage-include=**/dist/inventory/*.js --test-coverage-include=**/dist/purchases/*.js --test-coverage-include=**/dist/work-orders/*.js test/*.test.mjs integration/identity.mjs integration/rbac.mjs integration/inventory.mjs integration/purchases.mjs integration/work-orders.mjs",
+    "test:performance": "node --env-file-if-exists=../../.env --test integration/performance.mjs",
     "test:rls": "node --test integration/rls.mjs",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm run build && pnpm start"

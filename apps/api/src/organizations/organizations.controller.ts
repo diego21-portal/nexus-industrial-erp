@@ -67,7 +67,9 @@ function roleDefinition(body: unknown) {
       || (permission === 'MEMBERS_READ' && requested.includes('MEMBERS_MANAGE'))
       || (permission === 'INVENTORY_READ' && requested.includes('INVENTORY_MANAGE'))
       || (permission === 'PURCHASES_READ'
-        && ['PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE'].some((write) => requested.includes(write))),
+        && ['PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE'].some((write) => requested.includes(write)))
+      || (permission === 'WORK_ORDERS_READ'
+        && (requested.includes('WORK_ORDERS_PLAN') || requested.includes('WORK_ORDERS_SUPERVISE'))),
   );
   return { name, permissions };
 }

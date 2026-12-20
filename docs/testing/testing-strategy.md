@@ -1,6 +1,6 @@
 # Estrategia de pruebas
 
-Plan de Fase 0. Todos los casos están pendientes de implementación y ejecución. Los resultados esperados se derivan de los [requisitos funcionales](../requirements/functional-requirements.md), la [SRS](../requirements/SRS.md) y las [metas de calidad](../requirements/non-functional-requirements.md).
+Los casos y sus resultados esperados se derivan de los [requisitos funcionales](../requirements/functional-requirements.md), la [SRS](../requirements/SRS.md) y las [metas de calidad](../requirements/non-functional-requirements.md). Para el estado de cada ensayo del MVP, consultá el [informe de v0.6.0](v0.6.0.md).
 
 ## Qué probar y dónde
 

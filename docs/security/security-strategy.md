@@ -1,6 +1,6 @@
 # Seguridad del MVP
 
-Diseño para v0.2.0–v0.6.0. Los controles y sus pruebas están pendientes. La prioridad es impedir lecturas entre empresas, preservar el stock y poder atribuir cada cambio a una persona autorizada.
+Controles del MVP v0.6.0. La prioridad es proteger el aislamiento entre empresas, preservar el stock y atribuir los cambios a una persona autorizada. [Verificaciones de la candidata](../testing/v0.6.0.md).
 
 ## Límites de confianza
 
@@ -15,9 +15,9 @@ Diseño para v0.2.0–v0.6.0. Los controles y sus pruebas están pendientes. La 
 
 ## Qué debe quedar registrado
 
-**Cambios confirmados.** Registrar en la misma transacción el actor, la organización validada, la acción, el tipo e ID de entidad, la fecha UTC y un identificador de correlación. Si falla la escritura de auditoría, revertir el cambio de negocio. Una repetición idempotente conserva un solo evento de negocio. Restringir la lectura por organización y permiso e impedir que el rol de base de datos de la API modifique o borre eventos.
+**Cambios confirmados.** El historial de OT y su evento de auditoría registran actor, organización, acción y fecha UTC. El historial vincula la entidad, la versión y los movimientos. Si falla la escritura de auditoría, se revierte la operación. El reintento autorizado conserva el mismo evento de negocio. La API acota la lectura del historial por organización y permiso. El rol de aplicación puede insertar eventos y carece de permisos para editarlos o borrarlos.
 
-**Accesos y rechazos.** Emitir eventos de seguridad separados del cambio de negocio, incluso si hubo rollback. Usar códigos de motivo y registrar actor u organización solo si se verificaron. Excluir de logs, trazas y auditoría las contraseñas, los hashes de credenciales, las cookies, los tokens, las cadenas de conexión y los cuerpos completos de las peticiones. Omitir detalles internos en las respuestas de error. Definir retención y responsables de acceso antes de operar con datos reales.
+**Accesos y rechazos.** Los errores de OT registran estado HTTP, código e identificador de correlación fuera de la transacción de negocio. Usar la referencia del error para seguir ese rechazo en los logs de API. Excluir de logs, trazas y auditoría las contraseñas, los hashes de credenciales, las cookies, los tokens, las cadenas de conexión y los cuerpos completos de las peticiones. Omitir detalles internos en las respuestas de error. La política de retención y la observabilidad centralizada se definirán al preparar la operación con datos reales.
 
 ## Criterio para avanzar
 

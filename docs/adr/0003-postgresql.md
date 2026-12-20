@@ -1,6 +1,6 @@
 # ADR 0003 · PostgreSQL e historial de movimientos
 
-**Estado** · PostgreSQL adoptado para el diseño. Prisma y las versiones concretas requieren la prueba de v0.1.0.
+**Estado** · Implementado con PostgreSQL y Prisma. [Versiones verificadas](../development/local-setup.md#versiones-y-requisitos).
 
 ## Contexto y alternativas
 
@@ -10,7 +10,7 @@ Un saldo editable por sí solo no explica por qué faltan unidades. Calcularlo s
 
 Usar PostgreSQL como fuente de verdad. Conservar el historial de movimientos y un saldo por material y depósito, actualizados en la misma transacción. Reforzar límites con restricciones, unicidad y claves compuestas por organización. El [modelo conceptual](../database/conceptual-model.md) fija los invariantes.
 
-Concentrar esquema, seeds y migraciones en `apps/api/prisma/`. Las migraciones revisadas de `apps/api/prisma/migrations/` serán la única historia del esquema. Permitir SQL parametrizado cuando una operación condicional lo requiera y SQL revisado en migraciones para restricciones que el ORM no exprese.
+Versionar el esquema y las migraciones revisadas en `apps/api/prisma/`. El seed de la demo vive con los datos de integración. [Guía de la demo](../demo/README.md). Permitir SQL parametrizado cuando una operación condicional lo requiera y SQL revisado en migraciones para restricciones que el ORM no exprese.
 
 ## Consecuencias
 

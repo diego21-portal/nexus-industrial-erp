@@ -1,6 +1,6 @@
 # Requisitos funcionales
 
-Cada fila es un criterio de aceptación pendiente. La [SRS](SRS.md) especifica las reglas y la [estrategia de pruebas](../testing/testing-strategy.md) describe cómo comprobarlas.
+Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md).
 
 | ID | Entrega | Capacidad y criterio observable | Prueba |
 | --- | --- | --- | --- |
@@ -16,4 +16,4 @@ Cada fila es un criterio de aceptación pendiente. La [SRS](SRS.md) especifica l
 | RF-10 | Desde v0.2.0 | Atribuir cada cambio crítico confirmado a su actor y organización. Conservar historial y distinguir reintentos, rechazos y reversiones sin almacenar secretos. | QA-10 |
 | RF-11 | v0.6.0 | Completar el circuito con dos empresas, recargar la vista y comprobar 4 unidades físicas, 0 reservadas, 4 disponibles en A e historial aislado de B. | QA-11 |
 
-La primera prueba de RF-06 ejercita el servicio de inventario con referencias de prueba. Ningún usuario podrá reservar contra una OT ficticia por la API pública.
+RF-06 se verifica en el servicio interno de Inventario y en la integración de OT. La ruta de reserva requiere una OT asignada de la organización autorizada.

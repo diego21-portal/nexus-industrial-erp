@@ -273,7 +273,10 @@ function InventoryRecords({ materials, warehouses, balances, movements }: Invent
                   {movements.map((movement) => (
                     <tr key={movement.id}>
                       <td><time dateTime={movement.createdAt}>{movementDate.format(new Date(movement.createdAt))}</time></td>
-                      <th scope="row">{movementLabels[movement.kind]}</th>
+                      <th scope="row">
+                        {movementLabels[movement.kind]}
+                        <small className="movement-reference" title={movement.id}>Kardex {movement.id.slice(0, 8).toUpperCase()}</small>
+                      </th>
                       <td>{materialById.get(movement.materialId)?.sku ?? movement.materialId}</td>
                       <td>{warehouseById.get(movement.warehouseId)?.code ?? movement.warehouseId}</td>
                       <td className="quantity-cell">{displayQuantity(movement.quantity)}</td>

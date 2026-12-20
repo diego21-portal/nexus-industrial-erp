@@ -1,34 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
+import { fields, text, uuid } from '../validation/input.js';
 
-const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const quantityPattern = /^\d{1,15}(?:\.\d{1,3})?$/;
 
-function fields(body: unknown, ...keys: string[]): Record<string, unknown> {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)
-    || Object.keys(body).length !== keys.length || !keys.every((key) => Object.hasOwn(body, key))) {
-    throw new BadRequestException(`Enviá únicamente los campos requeridos (${keys.join(', ')}).`);
-  }
-  return body as Record<string, unknown>;
-}
-
-function text(value: unknown, field: string, maximum: number, uppercase = false): string {
-  if (typeof value !== 'string') throw new BadRequestException(`El campo ${field} debe ser texto.`);
-  const normalized = uppercase ? value.trim().toUpperCase() : value.trim();
-  if (!normalized || normalized.length > maximum || /\p{Cc}/u.test(normalized)) {
-    throw new BadRequestException(`El campo ${field} debe tener entre 1 y ${maximum} caracteres, sin controles.`);
-  }
-  return normalized;
-}
-
-function uuid(value: unknown, field: string): string {
-  if (typeof value !== 'string' || value.length !== 36 || !uuidPattern.test(value)) {
-    throw new BadRequestException(`El campo ${field} debe ser un UUID.`);
-  }
-  return value.toLowerCase();
-}
-
-function quantity(value: unknown): Prisma.Decimal {
+export function quantity(value: unknown): Prisma.Decimal {
   if (typeof value !== 'string' || value !== value.trim() || !quantityPattern.test(value)) {
     throw new BadRequestException('Ingresá la cantidad como texto decimal con hasta 15 enteros y 3 decimales.');
   }
