@@ -20,6 +20,16 @@ Probar las reglas puras con pruebas unitarias. Para autorización, transacciones
 | QA-10 | RF-10 | Integración · Comparar una operación confirmada, un reintento idéntico y una transacción revertida. | Una sola acción de negocio confirmada con organización, actor, entidad, acción y fecha. Ningún éxito ficticio ni secretos en registros. |
 | QA-11 | RF-11 | E2E · Ejecutar la demo de abajo con perfiles distintos y volver a abrir la OT. | Persisten los saldos y el historial. El perfil de B no ve movimientos de A. |
 
+## Extensión v0.7.0 · Mantenimiento
+
+| Caso | Requisito | Nivel y acción | Resultado esperado |
+| --- | --- | --- | --- |
+| QA-16 | RF-12 | API y PostgreSQL · Crear activos en dos empresas. Verificar código normalizado, fechas válidas, permisos, pausa y reanudación. | El mismo código puede existir en otra empresa. Se rechaza el duplicado local y las referencias cruzadas. Pausar conserva el próximo vencimiento. |
+| QA-17 | RF-13 | API, PostgreSQL y navegador · Sincronizar dos transacciones sobre el mismo vencimiento. Repetir tras perder la respuesta. Inyectar un fallo antes del commit. | Una sola OT y auditoría por vencimiento. El reintento devuelve la misma OT. Sin confirmar, el plan conserva su fecha. Cada generación válida avanza desde la fecha anterior. |
+| QA-18 | RF-14 | API y navegador · Ejecutar y cerrar la OT con perfiles distintos. Recargar el historial, cambiar de empresa, conciliar el consumo. | El historial conserva el origen, cierre y conformidad. El acceso respeta la empresa y el permiso de OT. Una intervención registra sus movimientos una sola vez. |
+
+Ejecutá las pruebas de mantenimiento sobre una base descartable y repetí el flujo anterior de v0.6.0. [Resultados de v0.7.0](v0.7.0.md).
+
 ## Demo de aceptación del MVP
 
 En A, empezar con un material sin stock, un depósito y una orden aprobada por diez unidades. Usar B como control independiente. Leer saldos persistidos tras cada paso y contrastarlos con la interfaz.

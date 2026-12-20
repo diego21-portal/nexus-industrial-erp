@@ -1,6 +1,6 @@
 # Roadmap · De la primera instalación a v1.0.0
 
-**Estado del proyecto.** La base técnica, acceso, inventario y compras están integrados hasta **v0.5.0**. El circuito integrado de compras, inventario y órdenes de trabajo está en revisión para **v0.6.0**. Las fases posteriores amplían esa misma historia hasta mantenimiento, documentos, planificación y análisis. [Demo y capturas](demo/README.md) · [Evidencia de v0.6.0](testing/v0.6.0.md).
+**Estado del proyecto.** El MVP de compras, inventario y órdenes de trabajo está integrado en `main` hasta **v0.6.0**. **v0.7.0** incorpora mantenimiento preventivo y el historial del activo. La historia continúa con documentos, planificación y análisis. [Demo del MVP](demo/README.md) · [Guía de mantenimiento](development/maintenance.md) · [Evidencia de v0.7.0](testing/v0.7.0.md).
 
 ## Cómo acelerar sin perder el control del stock
 
@@ -39,7 +39,7 @@ Cada hito agrega un uso concreto al escenario de los rodamientos. Antes de imple
 
 | Objetivo | Uso elegido para la primera versión | Condición de salida |
 | --- | --- | --- |
-| v0.7.0 · CMMS | Vincular el cambio de rodamiento a un activo y un plan preventivo. | Un vencimiento genera una sola OT al reintentar. El historial del activo muestra la intervención. |
+| v0.7.0 · CMMS | Registrar una prensa, programar un cambio de rodamiento periódico y generar la OT al vencer. | Reintentos y acciones simultáneas generan una sola OT por vencimiento. El historial del activo muestra la intervención cerrada. |
 | v0.8.0 · Documentos | Adjuntar la revisión aprobada de un plano a la OT. | Publicar una nueva revisión conserva la usada en el trabajo. Otra empresa no puede descargarla. |
 | v0.9.0 · Producción | Reservar una franja de máquina para la intervención. | Rechazar solapamientos y dependencias cíclicas tanto en API como al reprogramar desde la interfaz. |
 | v0.10.0 · Eventos y jobs | Avisar al responsable sobre asignación o cambio de horario. | Una notificación persistente por evento y destinatario. Probar reinicio, reintento y actualización de la vista sin duplicados. |

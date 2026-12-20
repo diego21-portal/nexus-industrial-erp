@@ -1,6 +1,6 @@
 # Secuencias críticas del MVP
 
-Los diagramas describen operaciones confirmadas de Compras, Inventario y Órdenes de trabajo. Los mensajes entre módulos son llamadas internas de la misma API. [Arquitectura](c4.md).
+Los diagramas describen operaciones de Compras, Inventario, Órdenes de trabajo y Mantenimiento. Los mensajes entre módulos son llamadas internas de la misma API. [Arquitectura](c4.md).
 
 ## Contrato común
 
@@ -101,3 +101,30 @@ sequenceDiagram
 Toda reserva, liberación o consumo para una OT bloquea primero esa OT. Así se evita que una reserva llegue después de cancelarla. El consumo es un comando explícito en `EN_EJECUCION`. En la demo se consumen 6 de las 7 unidades reservadas y se libera 1 antes del control. Cerrar la OT deja 4 físicas, 0 reservadas y 4 disponibles.
 
 La conciliación cruza historial, movimientos y saldos una vez terminada la demo. [Reglas de transición](../requirements/SRS.md#4-orden-de-trabajo) · [Modelo de saldos](../database/conceptual-model.md#saldos-y-movimientos) · [ADR de transacciones de OT](../adr/0006-work-order-transactions.md).
+
+## 4. Generar una OT preventiva
+
+Oficina técnica solicita el vencimiento exacto de un plan. Al iniciar la transacción, Mantenimiento comprueba la empresa y los permisos. La fecha de negocio permite reintentar incluso cuando el próximo vencimiento ya avanzó tras el commit.
+
+```mermaid
+sequenceDiagram
+    actor U as Oficina técnica
+    participant M as API de Mantenimiento
+    participant P as PostgreSQL
+    U->>M: Generar OT del plan para una fecha de vencimiento
+    M->>P: Abrir transacción, comprobar permisos y bloquear plan de la empresa
+    M->>P: Buscar OT por empresa, plan y vencimiento
+    alt Intervención confirmada
+        M-->>U: Devolver la referencia existente
+    else Vencimiento nuevo y elegible
+        M->>P: Crear OT solicitada con origen preventivo
+        M->>P: Guardar evento inicial y auditoría, avanzar fecha del plan
+        M->>P: COMMIT
+        M-->>U: Devolver la referencia registrada
+    else Plan pausado o fecha incompatible
+        M->>P: ROLLBACK
+        M-->>U: Devolver conflicto para revisar el plan
+    end
+```
+
+La base limita a una OT por vencimiento. Un fallo revierte el nuevo trabajo y el avance del calendario. Los casos de QA comparan la respuesta de ambos actores en dos conexiones independientes, las filas persistidas y el historial tras cerrar la OT. [Evidencia de mantenimiento](../testing/v0.7.0.md).

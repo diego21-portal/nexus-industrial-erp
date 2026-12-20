@@ -1,6 +1,6 @@
 # SRS · Comportamiento del MVP
 
-Especificación del MVP v0.6.0. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml).
+Especificación del MVP y la extensión de mantenimiento preventivo v0.7.0. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](../api/maintenance.openapi.yaml).
 
 ## 1. Identidad y autorización
 
@@ -19,7 +19,7 @@ Los perfiles de demo agrupan permisos que concede una membresía. Administrar mi
 
 La ausencia de permiso deniega la acción. Los datos de otra organización se excluyen de búsquedas, totales, historial y documentos individuales. Las sesiones y los límites de confianza se detallan en [Seguridad](../security/security-strategy.md).
 
-El propietario administra los roles y puede delegar permisos de miembros, inventario, compras y OT. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
+El propietario administra los roles y puede delegar permisos de miembros, inventario, compras, OT y mantenimiento. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
 
 ## 2. Materiales y cantidades
 
@@ -85,3 +85,16 @@ Los comandos de OT, recepciones de compra y movimientos manuales reciben un `req
 | `429` / `5xx` | Limitar reintentos o indicar indisponibilidad. Mostrar referencia de seguimiento sin detalles internos. |
 
 La API de OT responde con un código de error y un identificador de correlación. La web distingue carga, lista vacía, rechazo, fallo recuperable y éxito. La respuesta de cada comando confirmado es un recibo con `id`, `version`, `status` y `requestId`. Para consultar el estado vigente, volver a pedir el detalle. [Esquemas y rutas](../api/work-orders.openapi.yaml).
+
+## 6. Mantenimiento preventivo
+
+Un activo tiene código, nombre y ubicación dentro de una organización. El código se normaliza a mayúsculas y es único por empresa. Cada activo admite planes preventivos. Un plan tiene título, instrucciones, prioridad, estado activo o pausado, intervalo de 1 a 3650 días y primer vencimiento.
+
+- `MAINTENANCE_READ` permite consultar activos y planes. La lista permite buscar por código, nombre o ubicación. El detalle aplica el alcance de OT al consultar las intervenciones. Los listados de activos, planes e intervenciones usan páginas de hasta 25 filas.
+- `MAINTENANCE_MANAGE` incluye lectura y permite crear activos, crear planes y pausarlos o reanudarlos. Para generar una OT se requiere también `WORK_ORDERS_PLAN`. La API evalúa estos permisos y la membresía de la empresa en cada petición.
+- La fecha solicitada debe ser el próximo vencimiento del plan y ser igual o anterior al día actual en UTC. Las fechas válidas abarcan los años 1900 a 9999. Una generación atiende un vencimiento.
+- La transacción vincula una única OT a la empresa, el plan y el vencimiento. La OT nace en `SOLICITADA` e identifica su origen preventivo. El siguiente vencimiento se calcula sumando el intervalo a la fecha atendida. Pausar o reanudar conserva la fecha pendiente.
+- La repetición de un vencimiento confirmado devuelve la misma OT tras revalidar la autorización, incluso si la fecha siguiente ya avanzó o el plan fue pausado. Este identificador de negocio permanece estable incluso si dos miembros autorizados envían la misma intervención a la vez. Las demás acciones sobre la OT usan su versión y su `requestId`.
+- La OT preventiva sigue la misma máquina de estados que una OT manual. Desde el activo pueden consultarse las intervenciones visibles, su estado actual y la conformidad cuando exista. Se conserva el origen aunque cambie el estado del plan.
+
+La generación se ofrece bajo demanda. Las alertas y los trabajos programados se contemplan en la fase posterior. [ADR de recurrencia](../adr/0007-preventive-maintenance.md) · [Escenario de aceptación](../development/maintenance.md).

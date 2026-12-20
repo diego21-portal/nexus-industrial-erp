@@ -1,6 +1,6 @@
 # Backlog priorizado
 
-NEX-01 a NEX-12 están integradas en `main`. NEX-13 y NEX-14 componen la candidata v0.6.0. NEX-15 a NEX-22 registran los incrementos planificados. Los identificadores se pueden reutilizar en issues y PR. [Evidencia de NEX-13 y NEX-14](testing/v0.6.0.md).
+NEX-01 a NEX-14 están integradas en `main`. NEX-15 compone la candidata v0.7.0. NEX-16 a NEX-22 registran los incrementos planificados. Los identificadores se pueden reutilizar en issues y PR. [Evidencia del MVP](testing/v0.6.0.md) · [Evidencia de NEX-15](testing/v0.7.0.md).
 
 **P0** cubre la ruta hasta el MVP y la seguridad e integridad de cada incremento. **P1** incorpora el circuito industrial y su estabilización rumbo a v1.0.0. **P2** requiere justificar una necesidad adicional. Cada fila puede dividirse en PR pequeños sin alterar su condición de aceptación.
 
@@ -34,7 +34,7 @@ Ver [Sprint 01](development/sprint-01.md) para el orden de ejecución, las verif
 
 | ID | Prioridad y objetivo | Depende de | Demostración y aprendizaje |
 | --- | --- | --- | --- |
-| NEX-15 | P1 · Activo y mantenimiento | NEX-14 | Generar una OT preventiva una vez por vencimiento. Entender recurrencia e idempotencia. |
+| NEX-15 | P1 · v0.7.0 · Activo y mantenimiento | NEX-14 | Generar una OT desde un plan preventivo vigente. Reintentar y competir por el mismo vencimiento, cerrar la OT y consultar el historial del activo. |
 | NEX-16 | P1 · Documentos | NEX-14 | Mantener la revisión exacta de una OT cerrada. Practicar versionado y acceso a objetos. |
 | NEX-17 | P1 · Planificación | NEX-15 | Rechazar dos asignaciones de la misma máquina en la misma franja. Modelar disponibilidad temporal. |
 | NEX-18 | P1 · Avisos | NEX-17 | Recuperar una notificación tras reinicio sin duplicarla. Evaluar entrega durable. |

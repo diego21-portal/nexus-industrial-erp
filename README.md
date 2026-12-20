@@ -1,8 +1,8 @@
 # Nexus Industrial ERP
 
-Plataforma de operaciones industriales para conectar compras, inventario y órdenes de trabajo en empresas metalúrgicas y electromecánicas.
+Plataforma de operaciones industriales para conectar compras, inventario, órdenes de trabajo y mantenimiento en empresas metalúrgicas y electromecánicas.
 
-**v0.6.0 · Candidata del MVP.** El circuito va desde la orden de compra (OC) hasta el cierre conforme de la orden de trabajo (OT). Cada recepción, reserva, consumo y liberación deja un movimiento que se puede conciliar con los saldos de su empresa. [Cambios de la versión](CHANGELOG.md) · [Procedimiento y capturas de la demo](docs/demo/README.md) · [Verificación de la entrega](docs/testing/v0.6.0.md).
+**v0.7.0 · Candidata de mantenimiento preventivo.** Registrá un activo, programá una intervención periódica y generá la orden de trabajo (OT) de un vencimiento. La orden conserva el activo, el plan y la fecha que originaron el trabajo. Desde el historial del activo podés recorrer la intervención hasta su cierre. [Guía de mantenimiento](docs/development/maintenance.md) · [Cambios de la versión](CHANGELOG.md) · [Evidencia de v0.7.0](docs/testing/v0.7.0.md).
 
 ## Arranque local
 
@@ -15,11 +15,11 @@ docker compose up --wait db
 pnpm db:migrate
 ```
 
-Creá `.env` una sola vez y conservá tus valores si ya existe. Si actualizás una base con datos persistentes, hacé la copia antes de migrar. [Guía de arranque](docs/development/local-setup.md) · [Actualización y recuperación](docs/development/upgrade-v0.6.md).
+Creá `.env` una sola vez y conservá tus valores si ya existe. Si actualizás una base con datos persistentes, hacé la copia antes de migrar. [Guía de arranque](docs/development/local-setup.md) · [Actualización a v0.7.0](docs/development/maintenance.md#actualización-desde-v060).
 
 En terminales separadas, ejecutá `pnpm dev:api` y `pnpm dev:web`. Abrí [Nexus local](http://127.0.0.1:5173). Para recorrer el circuito con perfiles separados, cargá los datos sintéticos con `pnpm db:seed-demo` siguiendo la [guía de la demo](docs/demo/README.md).
 
-## El caso que guía el desarrollo
+## Demo de compras, inventario y órdenes de trabajo
 
 Un taller compra **10 rodamientos**. Depósito recibe 6, reintenta esa primera entrega sin duplicarla y luego recibe 4. Dos órdenes de trabajo solicitan 7 rodamientos cada una. Solo una puede reservarlos porque quedan 3 disponibles.
 
@@ -33,22 +33,23 @@ El operario asignado consume 6 y libera 1. Supervisión revisa el resultado y ci
 | v0.2.0–v0.3.0 · Acceso | Cambiar de empresa y verificar los permisos de cada membresía. | Integrada en `main` |
 | v0.4.0 · Inventario | Mantener el catálogo, registrar movimientos y conciliar Kardex con saldos. | Integrada en `main` |
 | v0.5.0 · Compras | Aprobar una orden y recibirla en dos entregas. | Integrada en `main` |
-| v0.6.0 · OT y demo integrada | Asignar, reservar, consumir, liberar y cerrar una OT con historial. | Candidata |
-| v0.7.0–v1.0.0 · Evolución | Incorporar activos, documentos, planificación, avisos, indicadores y operación. | Planificada |
+| v0.6.0 · OT y demo integrada | Asignar, reservar, consumir, liberar y cerrar una OT con historial. | Integrada en `main` |
+| v0.7.0 · Mantenimiento | Generar una OT preventiva por vencimiento y consultar el historial del activo. | Candidata |
+| v0.8.0–v1.0.0 · Evolución | Incorporar documentos, planificación, avisos, indicadores y operación. | Planificada |
 
 El roadmap fija los criterios de salida. El backlog ordena las tareas por dependencia. [Roadmap](docs/roadmap.md) · [Backlog](docs/backlog.md).
 
 ## Arquitectura y documentación
 
-El monorepo usa pnpm y TypeScript estricto. La web React se conecta con una API modular NestJS respaldada por PostgreSQL. Compras y OT coordinan sus transacciones con Inventario, el módulo que registra todos los cambios de stock.
+El monorepo usa pnpm y TypeScript estricto. La web React se conecta con una API modular NestJS respaldada por PostgreSQL. Compras y OT coordinan sus transacciones con Inventario, el módulo que registra los cambios de stock. Mantenimiento genera OT a partir de planes preventivos y conserva su origen en el historial del activo.
 
 | Tema | Documentación |
 | --- | --- |
 | Caso de producto y alcance | [Project Charter](docs/project-charter.md) · [PRD](docs/requirements/PRD.md) · [Alcance del MVP](docs/requirements/MVP.md) |
-| Comportamiento y contrato | [SRS](docs/requirements/SRS.md) · [Requisitos funcionales](docs/requirements/functional-requirements.md) · [OpenAPI de OT](docs/api/work-orders.openapi.yaml) |
-| Guías por módulo | [Identidad](docs/development/identity.md) · [Roles y permisos](docs/development/rbac.md) · [Inventario](docs/development/inventory.md) · [Compras](docs/development/purchases.md) |
+| Comportamiento y contrato | [SRS](docs/requirements/SRS.md) · [Requisitos funcionales](docs/requirements/functional-requirements.md) · [OpenAPI de OT](docs/api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](docs/api/maintenance.openapi.yaml) |
+| Guías por módulo | [Identidad](docs/development/identity.md) · [Roles y permisos](docs/development/rbac.md) · [Inventario](docs/development/inventory.md) · [Compras](docs/development/purchases.md) · [Mantenimiento](docs/development/maintenance.md) |
 | Arquitectura y datos | [Vistas C4](docs/architecture/c4.md) · [Secuencias](docs/architecture/sequences.md) · [Modelo conceptual](docs/database/conceptual-model.md) |
-| Decisiones técnicas | [Monolito](docs/adr/0001-modular-monolith.md) · [Monorepo](docs/adr/0002-monorepo.md) · [PostgreSQL](docs/adr/0003-postgresql.md) · [Aislamiento](docs/adr/0004-tenancy.md) · [Sesiones](docs/adr/0005-authentication.md) · [Transacciones de OT](docs/adr/0006-work-order-transactions.md) |
+| Decisiones técnicas | [Monolito](docs/adr/0001-modular-monolith.md) · [Monorepo](docs/adr/0002-monorepo.md) · [PostgreSQL](docs/adr/0003-postgresql.md) · [Aislamiento](docs/adr/0004-tenancy.md) · [Sesiones](docs/adr/0005-authentication.md) · [Transacciones de OT](docs/adr/0006-work-order-transactions.md) · [Generación preventiva](docs/adr/0007-preventive-maintenance.md) |
 | Evidencia y riesgos | [Testing](docs/testing/testing-strategy.md) · [Calidad](docs/requirements/non-functional-requirements.md) · [Seguridad](docs/security/security-strategy.md) · [Riesgos](docs/risk-register.md) |
 | Desarrollo y publicación | [Convenciones](docs/development/conventions.md) · [Guía de agentes](AGENTS.md) |
 

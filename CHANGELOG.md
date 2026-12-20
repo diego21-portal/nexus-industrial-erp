@@ -1,6 +1,15 @@
 # Historial de cambios
 
-## v0.6.0 · Candidata
+## v0.7.0 · Candidata
+
+### Mantenimiento preventivo
+
+- Catálogo de activos por organización, planes periódicos y consulta de vencimientos.
+- Generación manual de OT en el vencimiento más antiguo de un plan activo. Repetir la misma solicitud o competir por la misma fecha conserva una sola intervención.
+- Historial de mantenimiento por activo enlazado a la OT. La orden conserva el contexto de origen y recorre las mismas etapas de oficina técnica, operación y supervisión.
+- Referencias opcionales a mantenimiento para mantener compatibles las OT y los flujos de v0.6.0. Aplicá las migraciones con `pnpm db:migrate` usando el procedimiento de copia y recuperación. [Guía](docs/development/maintenance.md) · [Contrato de mantenimiento](docs/api/maintenance.openapi.yaml) · [Evidencia](docs/testing/v0.7.0.md).
+
+## v0.6.0
 
 ### Órdenes de trabajo
 
