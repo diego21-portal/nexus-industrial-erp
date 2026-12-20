@@ -104,10 +104,20 @@ function history(value: unknown) {
   };
 }
 
+function maintenanceOrigin(value: unknown) {
+  if (value === undefined || value === null) return null;
+  const data = record(value);
+  return {
+    planId: nonemptyText(data.planId), planTitle: nonemptyText(data.planTitle), instructions: nonemptyText(data.instructions),
+    assetId: nonemptyText(data.assetId), assetCode: nonemptyText(data.assetCode), assetName: nonemptyText(data.assetName),
+    dueDate: date(data.dueDate),
+  };
+}
+
 function detail(value: unknown) {
   const data = record(value);
   return {
-    ...summary(data), scope: nullable(data.scope), materialNeeds: nullable(data.materialNeeds),
+    ...summary(data), maintenance: maintenanceOrigin(data.maintenance), scope: nullable(data.scope), materialNeeds: nullable(data.materialNeeds),
     assigneeActive: flag(data.assigneeActive), lines: list(data.lines, line), events: list(data.events, history),
     allowedActions: list(data.allowedActions, (item) => choice(actions, item)),
   };

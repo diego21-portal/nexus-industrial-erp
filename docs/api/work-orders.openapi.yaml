@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Nexus Industrial ERP · Órdenes de trabajo
-  version: 0.6.0
+  version: 0.7.0
   description: |
-    Contrato de órdenes de trabajo para el MVP. La organización de la ruta
-    determina el alcance. Cada solicitud comprueba la sesión, la membresía
+    Contrato de órdenes de trabajo. Desde v0.7.0, el detalle incluye
+    el origen preventivo cuando la OT proviene de un plan de mantenimiento.
+    La organización de la ruta determina el alcance. Cada solicitud comprueba la sesión, la membresía
     vigente y el permiso de la operación. El permiso WORK_ORDERS_READ permite
     consultar todas las órdenes de la empresa. WORK_ORDERS_EXECUTE por sí
     solo permite consultar las órdenes asignadas al actor.
@@ -867,8 +868,13 @@ components:
       allOf:
         - $ref: '#/components/schemas/OrderSummary'
         - type: object
-          required: [scope, materialNeeds, assigneeActive, allowedActions, lines, events]
+          required: [scope, materialNeeds, maintenance, assigneeActive, allowedActions, lines, events]
           properties:
+            maintenance:
+              description: Origen preventivo de la OT. Es null para las órdenes manuales, incluidas las de versiones anteriores.
+              anyOf:
+                - $ref: '#/components/schemas/MaintenanceOrigin'
+                - type: 'null'
             scope: { type: [string, 'null'] }
             materialNeeds: { type: [string, 'null'] }
             assigneeActive:
@@ -883,6 +889,19 @@ components:
             events:
               type: array
               items: { $ref: '#/components/schemas/Event' }
+    MaintenanceOrigin:
+      type: object
+      required: [planId, planTitle, assetId, assetCode, assetName, dueDate, instructions]
+      properties:
+        planId: { $ref: '#/components/schemas/Id' }
+        planTitle: { $ref: '#/components/schemas/Title' }
+        assetId: { $ref: '#/components/schemas/Id' }
+        assetCode: { type: string, minLength: 1, maxLength: 64 }
+        assetName: { type: string, minLength: 1, maxLength: 120 }
+        dueDate:
+          $ref: '#/components/schemas/Date'
+          pattern: '^(?:19[0-9]{2}|[2-9][0-9]{3})-[0-9]{2}-[0-9]{2}$'
+        instructions: { $ref: '#/components/schemas/Note' }
     Material:
       type: object
       required: [id, sku, name, unit, isDivisible]

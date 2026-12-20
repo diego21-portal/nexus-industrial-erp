@@ -1,6 +1,6 @@
 # Modelo conceptual de datos
 
-Modelo conceptual del MVP v0.6.0. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
+Modelo conceptual del MVP y de mantenimiento preventivo v0.7.0. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
 
 ## Identidad y pertenencia
 
@@ -47,6 +47,21 @@ Cada línea de recepción referencia un único ingreso. Una restricción única 
 | Auditoría | Registra organización, actor, acción e instante. La auditoría de OT enlaza su evento, que identifica la orden, la versión y los movimientos. |
 | Idempotencia | Unicidad por organización, actor, operación y clave. Conservar huella de la solicitud y resultado mínimo para reconocer reintentos autorizados. |
 
+## Activos y mantenimiento preventivo
+
+```mermaid
+erDiagram
+    ORGANIZACION ||--o{ ACTIVO : registra
+    ACTIVO ||--o{ PLAN_PREVENTIVO : programa
+    PLAN_PREVENTIVO |o--o{ OT : genera
+    ACTIVO |o--o{ OT : contextualiza
+    OT ||--|{ HISTORIAL_OT : conserva
+```
+
+El vencimiento generado identifica la intervención dentro de un plan y una empresa. La unicidad de ese vínculo impide duplicar la OT ante solicitudes simultáneas. Una OT manual deja el origen preventivo vacío. Las claves compuestas vinculan la orden con su plan y el plan con su activo dentro de la misma empresa. El historial del activo combina la fecha de origen con el estado vigente de la OT y el evento de cierre, cuando existe.
+
+El próximo vencimiento se mantiene como fecha de calendario. Al generar, se escribe la OT y se avanza la fecha del plan en la misma transacción. La pausa conserva la fecha para reanudar el recorrido desde allí. [Reglas de mantenimiento](../requirements/SRS.md#6-mantenimiento-preventivo) · [ADR de recurrencia](../adr/0007-preventive-maintenance.md).
+
 ## Claves y aislamiento
 
 Los identificadores internos usan UUID. Las claves compuestas acotan las relaciones a una organización. Una línea de OT identifica orden, material y depósito. Una reserva vinculada a OT referencia esa línea con `(organization_id, work_order_id, material_id, warehouse_id)`. El saldo se identifica por organización, material y depósito.
@@ -81,4 +96,4 @@ Para cada organización, depósito y material, partir de cero y registrar el sal
 
 ## Extensiones futuras
 
-Lotes y números de serie modificarían la granularidad del stock. CMMS asociaría activos y planes con OT. Documentación vincularía cada OT con la revisión exacta utilizada. Planificación añadiría dependencias y asignaciones de recursos. Estas relaciones se diseñarán al abordar cada flujo.
+Lotes y números de serie modificarían la granularidad del stock. Documentación vincularía cada OT con la revisión exacta utilizada. Planificación añadiría dependencias y asignaciones de recursos. Estas relaciones se diseñarán al abordar cada flujo.

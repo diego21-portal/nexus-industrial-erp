@@ -6,8 +6,8 @@ const profiles = {
   admin: ['Administración', []],
   compras: ['Compras', ['PURCHASES_READ', 'PURCHASES_MANAGE']],
   deposito: ['Depósito', ['INVENTORY_READ', 'INVENTORY_MANAGE', 'PURCHASES_READ', 'PURCHASES_RECEIVE']],
-  oficina: ['Oficina técnica', ['WORK_ORDERS_READ', 'WORK_ORDERS_PLAN']],
-  control: ['Supervisión', ['PURCHASES_READ', 'PURCHASES_APPROVE', 'WORK_ORDERS_READ', 'WORK_ORDERS_SUPERVISE']],
+  oficina: ['Oficina técnica', ['WORK_ORDERS_READ', 'WORK_ORDERS_PLAN', 'MAINTENANCE_READ', 'MAINTENANCE_MANAGE']],
+  control: ['Supervisión', ['PURCHASES_READ', 'PURCHASES_APPROVE', 'WORK_ORDERS_READ', 'WORK_ORDERS_SUPERVISE', 'MAINTENANCE_READ']],
   operario: ['Operario de línea', ['WORK_ORDERS_EXECUTE']],
   suplente: ['Operario de apoyo', ['WORK_ORDERS_EXECUTE']],
   sur: ['Administración sur', []],
@@ -59,7 +59,7 @@ export async function seedDemo(namespace, password) {
       for (const [key, [name, permissions]] of Object.entries(profiles)) {
         if (permissions.length) await addProfile(tx, north.id, users[key].id, name, permissions);
       }
-      await addProfile(tx, south.id, users.oficina.id, 'Consulta de trabajos', ['WORK_ORDERS_READ']);
+      await addProfile(tx, south.id, users.oficina.id, 'Consulta de trabajos', ['WORK_ORDERS_READ', 'MAINTENANCE_READ']);
       await tx.purchaseApprovalLimit.create({
         data: { organizationId: north.id, userId: users.control.id, changedByUserId: users.admin.id, maxAmount: '1000.00' },
       });

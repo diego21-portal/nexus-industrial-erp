@@ -1,0 +1,157 @@
+.maintenance-panel {
+  --maintenance-border: #c8d6d9;
+  --maintenance-subtle: #f3f7f7;
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-panel :is(h3, h4, h5, h6, p, dl, dd, ul) {
+  margin: 0;
+}
+
+.maintenance-panel h3:focus-visible {
+  outline: 3px solid #146e99;
+  outline-offset: 3px;
+}
+
+.maintenance-panel h4 {
+  font-size: clamp(1.25rem, 3.5vw, 1.6rem);
+  line-height: 1.25;
+}
+
+.maintenance-panel :is(h5, h6) {
+  font-size: 1rem;
+}
+
+.maintenance-row,
+.maintenance-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.maintenance-meta,
+.maintenance-facts dt {
+  display: block;
+  color: #475f69;
+  font-size: 0.875rem;
+}
+
+.maintenance-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.625rem;
+}
+
+.maintenance-search .field {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.maintenance-panel .field :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font: inherit;
+}
+
+.maintenance-panel textarea {
+  resize: vertical;
+}
+
+.maintenance-detail,
+.maintenance-section,
+.maintenance-form,
+.maintenance-card,
+.maintenance-list {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.maintenance-detail > header {
+  padding-block: 1rem;
+  border-block: 1px solid var(--maintenance-border);
+}
+
+.maintenance-form,
+.maintenance-card {
+  border: 1px solid var(--maintenance-border);
+  border-radius: 0.5rem;
+  background: var(--maintenance-subtle);
+  margin: 0;
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+}
+
+.maintenance-form legend {
+  padding-inline: 0.375rem;
+  font-weight: 700;
+}
+
+.maintenance-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.875rem;
+}
+
+.maintenance-facts dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.maintenance-list {
+  list-style: none;
+  padding: 0;
+}
+
+button.maintenance-asset {
+  display: grid;
+  width: 100%;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid var(--maintenance-border);
+  border-inline-start: 4px solid #367364;
+  border-radius: 0.5rem;
+}
+
+button.maintenance-asset:hover:not(:disabled) {
+  border-color: #367364;
+  background: var(--maintenance-subtle);
+}
+
+button.maintenance-asset:disabled {
+  color: #3d535b;
+  background: #e2eaeb;
+}
+
+.maintenance-tag {
+  width: fit-content;
+  border-radius: 1rem;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #344b58;
+  background: #e5edf0;
+}
+
+.maintenance-tag[data-state="ready"] {
+  color: #125447;
+  background: #daf2e7;
+}
+
+.maintenance-tag[data-state="due"] {
+  color: #734400;
+  background: #fff0c8;
+}
+
+.maintenance-instructions {
+  white-space: pre-wrap;
+}

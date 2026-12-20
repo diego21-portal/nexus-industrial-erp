@@ -129,6 +129,14 @@ export function WorkOrderDetail({ order, catalog, disabled, send }: DetailProps)
         {order.scope && <p><strong>Alcance</strong> · {order.scope}</p>}
         {order.materialNeeds && <p><strong>Necesidades</strong> · {order.materialNeeds}</p>}
       </header>
+      {order.maintenance && (
+        <section className="wo-stock" aria-labelledby="wo-preventive-title">
+          <h5 id="wo-preventive-title">Origen preventivo</h5>
+          <p><strong>{order.maintenance.assetCode} · {order.maintenance.assetName}</strong></p>
+          <p>{order.maintenance.planTitle} · Vencimiento <time dateTime={order.maintenance.dueDate}>{day(order.maintenance.dueDate)}</time></p>
+          <p>{order.maintenance.instructions}</p>
+        </section>
+      )}
       <Materials order={order} />
       {hint && <p className="wo-hint">{hint}</p>}
       {action && (

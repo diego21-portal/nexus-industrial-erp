@@ -28,6 +28,15 @@ Cada cuenta puede tener un rol distinto en cada organización. Al crear una empr
 
 Quien tiene lectura general y ejecución puede leer todas las OT, pero sigue necesitando ser el operario asignado para ejecutar una. El propietario tiene todos los permisos de la empresa y también está sujeto a la asignación para ejecutar. La planificación permite consultar faltantes de los materiales de la OT. Consultar el inventario completo requiere su propio permiso. [Reglas de OT](../requirements/SRS.md#4-orden-de-trabajo) · [Contrato](../api/work-orders.openapi.yaml).
 
+## Permisos de mantenimiento
+
+| Permiso | Acciones |
+| --- | --- |
+| `MAINTENANCE_READ` | Consultar activos y planes de la empresa. El historial de intervenciones también exige acceso a las OT consultadas. |
+| `MAINTENANCE_MANAGE` | Registrar activos y planes, pausar y reanudar. Incluye lectura. Con `WORK_ORDERS_PLAN`, habilita generar la OT de un vencimiento. |
+
+Los permisos se resuelven en la organización de la ruta. Un perfil que tiene solo lectura de mantenimiento consulta el activo y el plan. Para leer las intervenciones necesita `WORK_ORDERS_READ` o acceso a las OT asignadas mediante `WORK_ORDERS_EXECUTE`. Oficina técnica puede generar con ambos permisos de escritura. Las transiciones posteriores quedan sujetas a los permisos de OT. [Recorrido de mantenimiento](maintenance.md) · [Contrato](../api/maintenance.openapi.yaml).
+
 ## Probar el cambio entre empresas
 
 1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).

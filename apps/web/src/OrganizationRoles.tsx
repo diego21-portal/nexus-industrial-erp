@@ -16,6 +16,8 @@ const permissionNames: Record<OrganizationPermission, string> = {
   WORK_ORDERS_PLAN: 'Preparar, asignar y reservar materiales',
   WORK_ORDERS_SUPERVISE: 'Aprobar, reasignar y controlar trabajos',
   WORK_ORDERS_EXECUTE: 'Ver y ejecutar mis trabajos asignados',
+  MAINTENANCE_READ: 'Ver activos y planes preventivos',
+  MAINTENANCE_MANAGE: 'Gestionar activos y planes preventivos',
 };
 
 type RoleFormProps = {

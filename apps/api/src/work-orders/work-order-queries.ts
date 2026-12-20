@@ -100,6 +100,9 @@ export async function getDetail(tx: Transaction, access: Access, id: string) {
         ...displayName.select, revokedAt: true, role: true, customRole: { select: { permissions: true } },
       } },
       lines: lineSelection,
+      maintenancePlan: { select: {
+        id: true, title: true, instructions: true, asset: { select: { id: true, code: true, name: true } },
+      } },
       events: {
         orderBy: { version: 'asc' },
         include: {
@@ -128,7 +131,13 @@ export async function getDetail(tx: Transaction, access: Access, id: string) {
       consumed.set(key, (consumed.get(key) ?? new Prisma.Decimal(0)).plus(movement.quantity));
     }
   }
+  const origin = order.maintenancePlan;
   return {
+    maintenance: origin && order.maintenanceDueDate ? {
+      planId: origin.id, planTitle: origin.title, instructions: origin.instructions,
+      assetId: origin.asset.id, assetCode: origin.asset.code, assetName: origin.asset.name,
+      dueDate: order.maintenanceDueDate.toISOString().slice(0, 10),
+    } : null,
     ...summary(order), scope: order.scope, materialNeeds: order.materialNeeds, assigneeActive,
     allowedActions: allowedActions(permissions, actorUserId, order, readiness),
     lines: order.lines.map((line) => {

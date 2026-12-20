@@ -1,6 +1,6 @@
 # Requisitos funcionales
 
-Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md).
+Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md) · [Resultados de v0.7.0](../testing/v0.7.0.md).
 
 | ID | Entrega | Capacidad y criterio observable | Prueba |
 | --- | --- | --- | --- |
@@ -15,5 +15,8 @@ Cada fila define un criterio de aceptación. La SRS especifica las reglas y la e
 | RF-09 | v0.6.0 | Recorrer el ciclo de OT con transiciones autorizadas y control de versión. Cancelar antes del inicio libera reservas una vez. Cerrar con remanente falla. | QA-09 |
 | RF-10 | Desde v0.2.0 | Atribuir cada cambio crítico confirmado a su actor y organización. Conservar historial y distinguir reintentos, rechazos y reversiones sin almacenar secretos. | QA-10 |
 | RF-11 | v0.6.0 | Completar el circuito con dos empresas, recargar la vista y comprobar 4 unidades físicas, 0 reservadas, 4 disponibles en A e historial aislado de B. | QA-11 |
+| RF-12 | v0.7.0 | Registrar activos con códigos únicos por empresa y planes con vencimiento e intervalo válidos. Pausar y reanudar conservando el vencimiento. Restringir cada operación al permiso y la empresa vigentes. | QA-16 |
+| RF-13 | v0.7.0 | Generar una OT `SOLICITADA` una vez por plan y vencimiento, incluso ante reintentos y concurrencia. Avanzar el plazo desde la fecha atendida en la misma transacción y revertir toda la operación si falla. | QA-17 |
+| RF-14 | v0.7.0 | Completar una OT preventiva con perfiles distintos. El historial del activo conserva origen, estado y conformidad según el alcance de OT de quien consulta. Otra empresa queda aislada de la intervención. | QA-18 |
 
 RF-06 se verifica en el servicio interno de Inventario y en la integración de OT. La ruta de reserva requiere una OT asignada de la organización autorizada.
