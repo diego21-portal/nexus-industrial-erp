@@ -29,6 +29,8 @@ enum OrganizationPermission {
   WORK_ORDERS_PLAN
   WORK_ORDERS_SUPERVISE
   WORK_ORDERS_EXECUTE
+  MAINTENANCE_READ
+  MAINTENANCE_MANAGE
 
   @@map("organization_permission")
 }
@@ -82,6 +84,7 @@ model Organization {
   warehouses  Warehouse[]
   suppliers   Supplier[]
   workOrders  WorkOrder[]
+  assets      Asset[]
 
   @@map("organizations")
 }
@@ -159,19 +162,23 @@ model AuthChallenge {
 }
 
 model AuditEvent {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  kind           String   @db.VarChar(64)
-  userId         String?  @map("user_id") @db.Uuid
-  organizationId String?  @map("organization_id") @db.Uuid
-  subjectUserId  String?  @map("subject_user_id") @db.Uuid
-  workOrderEventId String? @map("work_order_event_id") @db.Uuid
-  workOrderEvent WorkOrderEvent? @relation(fields: [organizationId, workOrderEventId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_work_order_event_fkey")
-  targetRoleId   String?  @map("target_role_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind              String   @db.VarChar(64)
+  userId            String?  @map("user_id") @db.Uuid
+  organizationId    String?  @map("organization_id") @db.Uuid
+  subjectUserId     String?  @map("subject_user_id") @db.Uuid
+  workOrderEventId  String?  @map("work_order_event_id") @db.Uuid
+  targetRoleId      String?  @map("target_role_id") @db.Uuid
+  assetId           String?  @map("asset_id") @db.Uuid
+  maintenancePlanId String?  @map("maintenance_plan_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user         User?         @relation("AuditActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  subjectUser  User?         @relation("AuditSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user            User?           @relation("AuditActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization    Organization?   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subjectUser     User?           @relation("AuditSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workOrderEvent  WorkOrderEvent? @relation(fields: [organizationId, workOrderEventId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_work_order_event_fkey")
+  asset           Asset?          @relation(fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_asset_fkey")
+  maintenancePlan MaintenancePlan? @relation(fields: [organizationId, maintenancePlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_maintenance_plan_fkey")
 
   @@unique([organizationId, workOrderEventId], map: "audit_events_work_order_event_key")
   @@index([organizationId, createdAt])
@@ -442,31 +449,73 @@ enum WorkOrderPriority {
   @@map("work_order_priority")
 }
 
-model WorkOrder {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId  String            @map("organization_id") @db.Uuid
-  createdByUserId String            @map("created_by_user_id") @db.Uuid
-  title           String            @db.VarChar(160)
-  requester       String            @db.VarChar(120)
-  priority        WorkOrderPriority
-  status          WorkOrderStatus   @default(SOLICITADA)
-  version         Int               @default(1)
-  scope           String?           @db.VarChar(1000)
-  materialNeeds   String?           @map("material_needs") @db.VarChar(1000)
-  plannedStart    DateTime?         @map("planned_start") @db.Date
-  plannedEnd      DateTime?         @map("planned_end") @db.Date
-  assigneeId      String?           @map("assignee_id") @db.Uuid
-  createdAt       DateTime          @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+model Asset {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  code           String   @db.VarChar(64)
+  name           String   @db.VarChar(120)
+  location       String   @db.VarChar(120)
+  createdAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
 
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  creator      Membership       @relation("WorkOrderCreator", fields: [createdByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_creator_fkey")
-  assignee     Membership?      @relation("WorkOrderAssignee", fields: [assigneeId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_assignee_fkey")
-  lines        WorkOrderLine[]
-  events       WorkOrderEvent[]
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  plans        MaintenancePlan[]
+  events       AuditEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("assets")
+}
+
+model MaintenancePlan {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  assetId        String            @map("asset_id") @db.Uuid
+  title          String            @db.VarChar(160)
+  instructions   String            @db.VarChar(1000)
+  priority       WorkOrderPriority
+  intervalDays   Int               @map("interval_days")
+  nextDueDate    DateTime          @map("next_due_date") @db.Date
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  asset      Asset        @relation(fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_plans_asset_fkey")
+  workOrders WorkOrder[]
+  events     AuditEvent[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, assetId])
+  @@map("maintenance_plans")
+}
+
+model WorkOrder {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String            @map("organization_id") @db.Uuid
+  createdByUserId    String            @map("created_by_user_id") @db.Uuid
+  title              String            @db.VarChar(160)
+  requester          String            @db.VarChar(120)
+  priority           WorkOrderPriority
+  status             WorkOrderStatus   @default(SOLICITADA)
+  version            Int               @default(1)
+  scope              String?           @db.VarChar(1000)
+  materialNeeds      String?           @map("material_needs") @db.VarChar(1000)
+  plannedStart       DateTime?         @map("planned_start") @db.Date
+  plannedEnd         DateTime?         @map("planned_end") @db.Date
+  assigneeId         String?           @map("assignee_id") @db.Uuid
+  maintenancePlanId  String?           @map("maintenance_plan_id") @db.Uuid
+  maintenanceDueDate DateTime?         @map("maintenance_due_date") @db.Date
+  createdAt          DateTime          @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator         Membership       @relation("WorkOrderCreator", fields: [createdByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_creator_fkey")
+  assignee        Membership?      @relation("WorkOrderAssignee", fields: [assigneeId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_assignee_fkey")
+  maintenancePlan MaintenancePlan? @relation(fields: [organizationId, maintenancePlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_maintenance_plan_fkey")
+  lines           WorkOrderLine[]
+  events          WorkOrderEvent[]
 
   @@unique([organizationId, id])
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, assigneeId, createdAt(sort: Desc), id(sort: Desc)], map: "work_orders_assigned_idx")
+  @@unique([organizationId, maintenancePlanId, maintenanceDueDate], map: "work_orders_maintenance_occurrence_key")
   @@map("work_orders")
 }
 

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
-import type { Prisma, WorkOrderEvent } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { activePermissions } from '../organizations/membership-access.js';
+import { createWorkOrder, workOrderReceipt } from './work-order-create.js';
 import { command, creation, type Command, type Creation } from './work-order-input.js';
 import { catalog, getDetail, listOrders, type Access } from './work-order-queries.js';
 import { canAct, conflict, visibleOrders } from './work-order-rules.js';
@@ -11,10 +12,6 @@ import { applyMaterials, changeOrder, lockOrder } from './work-order-write.js';
 
 type Transaction = Prisma.TransactionClient;
 type Intent = { orderId: null; input: Creation } | { orderId: string; input: Command };
-
-function receipt(event: WorkOrderEvent) {
-  return { id: event.orderId, version: event.version, status: event.toStatus, requestId: event.requestId };
-}
 
 @Injectable()
 export class WorkOrdersService {
@@ -81,27 +78,22 @@ export class WorkOrdersService {
       if (previous.payloadHash !== payloadHash) {
         conflict('REQUEST_REUSED', 'Ese identificador ya se usó para otra solicitud.');
       }
-      return receipt(previous);
+      return workOrderReceipt(previous);
     }
 
-    const updated = work.orderId === null
-      ? await tx.workOrder.create({ data: {
-        organizationId, createdByUserId: actorUserId,
-        title: work.input.title, requester: work.input.requester, priority: work.input.priority,
-      } })
-      : await changeOrder(tx, work.current, work.input);
+    if (work.orderId === null) return createWorkOrder(tx, access, work.input, payloadHash);
+
+    const updated = await changeOrder(tx, work.current, work.input);
     const event = await tx.workOrderEvent.create({
       data: {
-        ...key, orderId: updated.id, version: updated.version, payloadHash, fromStatus: current?.status ?? null,
-        toStatus: updated.status, assigneeId: updated.assigneeId, note: 'note' in intent.input ? intent.input.note : null,
+        ...key, orderId: updated.id, version: updated.version, payloadHash, fromStatus: work.current.status,
+        toStatus: updated.status, assigneeId: updated.assigneeId, note: 'note' in work.input ? work.input.note : null,
       },
     });
-    if (work.orderId !== null) {
-      await applyMaterials(tx, this.inventory, actorUserId, work.current, event.id, work.input);
-    }
+    await applyMaterials(tx, this.inventory, actorUserId, work.current, event.id, work.input);
     await tx.auditEvent.createMany({
       data: { kind: 'WORK_ORDER_' + action.toUpperCase(), userId: actorUserId, organizationId, workOrderEventId: event.id },
     });
-    return receipt(event);
+    return workOrderReceipt(event);
   }
 }

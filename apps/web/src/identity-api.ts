@@ -9,6 +9,7 @@ export const permissionGroups = [
   { read: 'WORK_ORDERS_READ', actions: ['WORK_ORDERS_PLAN', 'WORK_ORDERS_SUPERVISE'] },
   // Execution only grants visibility of the operator's own orders.
   { read: 'WORK_ORDERS_EXECUTE', actions: [] },
+  { read: 'MAINTENANCE_READ', actions: ['MAINTENANCE_MANAGE'] },
 ] as const;
 export const organizationPermissions = permissionGroups.flatMap(({ read, actions }) => [read, ...actions]);
 export type OrganizationPermission = (typeof organizationPermissions)[number];

@@ -2,12 +2,13 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthController } from './health/health.controller.js';
 import { InventoryModule } from './inventory/inventory.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { OrganizationsModule } from './organizations/organizations.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
 import { WorkOrdersModule } from './work-orders/work-orders.module.js';
 
 @Module({
-  imports: [AuthModule, OrganizationsModule, InventoryModule, PurchasesModule, WorkOrdersModule],
+  imports: [AuthModule, OrganizationsModule, InventoryModule, PurchasesModule, WorkOrdersModule, MaintenanceModule],
   controllers: [HealthController],
 })
 export class AppModule {}

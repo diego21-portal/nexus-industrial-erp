@@ -8,6 +8,7 @@ import { OrganizationInventory } from './OrganizationInventory';
 import { OrganizationWorkOrders } from './OrganizationWorkOrders';
 import { OrganizationPurchases } from './OrganizationPurchases';
 import { OrganizationRoles } from './OrganizationRoles';
+import { OrganizationMaintenance } from './OrganizationMaintenance';
 
 type Scope = { kind: 'loading' } | { kind: 'ready'; data: OrganizationAccess } | { kind: 'failed'; error: string };
 type Feedback = { kind: 'notice' | 'error'; message: string };
@@ -74,6 +75,8 @@ export function OrganizationDetail({
   const [feedback, setFeedback] = useState<Feedback>();
   const [confirmMember, setConfirmMember] = useState<string>();
   const [inventoryRevision, setInventoryRevision] = useState(0);
+  const [maintenanceRevision, setMaintenanceRevision] = useState(0);
+  const [openWorkOrder, setOpenWorkOrder] = useState<{ id: string; sequence: number }>();
   const membersHeading = useRef<HTMLHeadingElement>(null);
   const lifetime = useRef<AbortController | null>(null);
 
@@ -221,7 +224,7 @@ export function OrganizationDetail({
           {feedback && <p className={`feedback feedback--${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
           {(data.organization.permissions.includes('WORK_ORDERS_READ') || data.organization.permissions.includes('WORK_ORDERS_EXECUTE')) && (
             <OrganizationWorkOrders
-              key={data.organization.permissions.join('/')}
+              key={'work/' + data.organization.permissions.join('/')}
               organizationId={organizationId}
               organizationName={data.organization.name}
               csrfToken={csrfToken}
@@ -232,6 +235,23 @@ export function OrganizationDetail({
               onSessionExpired={onSessionExpired}
               onAccessChange={refreshPermissions}
               onStockChange={() => setInventoryRevision((revision) => revision + 1)}
+              openRequest={openWorkOrder}
+              onOrderChange={() => setMaintenanceRevision((revision) => revision + 1)}
+            />
+          )}
+          {data.organization.permissions.includes('MAINTENANCE_READ') && (
+            <OrganizationMaintenance
+              key={'maintenance/' + data.organization.permissions.join('/')}
+              organizationId={organizationId}
+              permissions={data.organization.permissions}
+              csrfToken={csrfToken}
+              revision={maintenanceRevision}
+              busy={busy}
+              startAction={startAccessAction}
+              finishAction={finishAccessAction}
+              onSessionExpired={onSessionExpired}
+              onAccessChange={refreshPermissions}
+              onOpenOrder={(id) => setOpenWorkOrder((current) => ({ id, sequence: (current?.sequence ?? 0) + 1 }))}
             />
           )}
           {data.organization.permissions.includes('INVENTORY_READ') && (

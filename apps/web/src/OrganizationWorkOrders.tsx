@@ -19,6 +19,8 @@ type WorkProps = {
   onSessionExpired: () => void;
   onAccessChange: () => void;
   onStockChange: () => void;
+  openRequest?: { id: string; sequence: number };
+  onOrderChange?: () => void;
 };
 
 type View = { kind: 'list'; data: WorkList } | { kind: 'detail'; order: WorkDetail; catalog: WorkCatalog }
@@ -91,7 +93,7 @@ function OrderList({ data, filters, disabled, filter, open }: {
 
 export function OrganizationWorkOrders({
   organizationId, organizationName, permissions, csrfToken, busy, startAction, finishAction,
-  onSessionExpired, onAccessChange, onStockChange,
+  onSessionExpired, onAccessChange, onStockChange, openRequest, onOrderChange,
 }: WorkProps) {
   const [filters, setFilters] = useState(initial);
   const [view, setView] = useState<View>({ kind: 'loading' });
@@ -100,6 +102,7 @@ export function OrganizationWorkOrders({
   const heading = useRef<HTMLHeadingElement>(null);
   const pending = useRef<AbortController | null>(null);
   const selected = useRef<string | undefined>(undefined);
+  const opened = useRef<number | undefined>(undefined);
   const planner = permissions.includes('WORK_ORDERS_PLAN');
   const disabled = busy || view.kind === 'loading' || Boolean(uncertain);
 
@@ -137,6 +140,12 @@ export function OrganizationWorkOrders({
     return () => pending.current?.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (!openRequest || disabled || opened.current === openRequest.sequence) return;
+    opened.current = openRequest.sequence;
+    void load(openRequest.id, filters);
+  }, [openRequest, disabled, filters, load]);
+
   async function submit(intent: Intent) {
     const signal = pending.current?.signal;
     if (!signal || signal.aborted || !startAction()) return;
@@ -145,6 +154,7 @@ export function OrganizationWorkOrders({
       const result = await workOrdersApi.send(organizationId, intent, csrfToken, signal);
       if (signal.aborted) return;
       setUncertain(undefined);
+      onOrderChange?.();
       if (['reserve', 'release', 'consume', 'cancel'].includes(intent.input.action)) onStockChange();
       await load(result.id, filters, { message: outcomes[intent.input.action] + ' · Versión ' + result.version });
     } catch (error) {
