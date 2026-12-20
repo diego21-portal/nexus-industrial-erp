@@ -16,6 +16,8 @@
     "test:inventory": "node --test integration/inventory.mjs",
     "test:purchases": "node --test integration/purchases.mjs",
     "test:work-orders": "node --test integration/work-orders.mjs",
+    "test:coverage": "node --env-file-if-exists=../../.env --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=**/dist/organizations/*.js --test-coverage-include=**/dist/inventory/*.js --test-coverage-include=**/dist/purchases/*.js --test-coverage-include=**/dist/work-orders/*.js test/*.test.mjs integration/identity.mjs integration/rbac.mjs integration/inventory.mjs integration/purchases.mjs integration/work-orders.mjs",
+    "test:performance": "node --env-file-if-exists=../../.env --test integration/performance.mjs",
     "test:rls": "node --test integration/rls.mjs",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "pnpm run build && pnpm start"

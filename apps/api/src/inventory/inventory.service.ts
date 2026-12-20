@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
 import { Prisma, type StockMovement } from '../generated/prisma/client.js';
+import { pageNumber, pageSize } from '../validation/input.js';
 import { activePermissions } from '../organizations/membership-access.js';
 import {
   manualMovementInput,
@@ -101,12 +102,14 @@ export class InventoryService {
     }
   }
 
-  listBalances(actorUserId: string, organizationId: string) {
+  listBalances(actorUserId: string, organizationId: string, page?: unknown) {
     return this.withAccess(actorUserId, organizationId, 'INVENTORY_READ', async (transaction) => {
       const rows = await transaction.stockBalance.findMany({
         where: { organizationId },
         select: { materialId: true, warehouseId: true, physical: true, reserved: true },
         orderBy: [{ materialId: 'asc' }, { warehouseId: 'asc' }],
+        // v0.5 clients use the whole snapshot. Paging is opt-in.
+        ...(page === undefined ? {} : { skip: (pageNumber(page) - 1) * pageSize, take: pageSize }),
       });
       return rows.map(({ materialId, warehouseId, physical, reserved }) => ({
         materialId,

@@ -103,3 +103,5 @@ NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:rls
 
 pnpm exec playwright install --only-shell chromium
 NEXUS_IDENTITY_TEST_DB=disposable pnpm test:e2e
+query_as nexus_migrator NEXUS_DB_MIGRATOR_PASSWORD < infrastructure/docker/verify-recovery.sql > /dev/null
+echo "PostgreSQL inventory, work order history and audit reconciled"

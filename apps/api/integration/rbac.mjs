@@ -76,12 +76,23 @@ test('RBAC por membresía y aislamiento entre organizaciones en PostgreSQL', { t
   assert.equal(privileges.canInsertTimestamp, false, 'PostgreSQL asigna la fecha y la API no puede suministrarla');
 
   await context.test('roles y asignaciones son propios de una empresa', async () => {
+    const rolesA = await read(a, pathA + '/roles', 200, 'el propietario lista los roles de A');
+    assert.deepEqual(rolesA.map(({ id }) => id), [coordinator.id]);
+    const rolesB = await read(b, pathB + '/roles', 200, 'el propietario lista los roles de B');
+    assert.deepEqual(rolesB.map(({ id }) => id), [observer.id]);
     await write(a, 'POST', pathA + '/roles', {
       name: ' coordinación ', permissions: readerPermissions,
     }, 409, 'nombre de rol duplicado solo en esta empresa');
     await write(a, 'POST', pathA + '/roles', {
       name: 'Inválido', permissions: ['ROLES_MANAGE'],
     }, 400, 'permiso fuera del catálogo');
+    await write(a, 'PUT', pathA + '/roles/' + observer.id, {
+      name: 'Cambio cruzado', permissions: readerPermissions,
+    }, 404, 'no editar el rol de B desde A');
+    await write(a, 'DELETE', pathA + '/roles/' + observer.id, undefined, 404, 'no borrar el rol de B desde A');
+    await write(a, 'PUT', pathA + '/members/' + accountB.id + '/role', {
+      roleId: coordinator.id,
+    }, 404, 'no asignar un rol a un usuario ajeno a A');
     await write(a, 'PUT', memberA + '/role', { roleId: observer.id }, 404, 'no asignar rol de B en A');
     await assert.rejects(migration.membership.update({
       where: { userId_organizationId: { userId: operator.id, organizationId: north.id } },
@@ -94,6 +105,39 @@ test('RBAC por membresía y aislamiento entre organizaciones en PostgreSQL', { t
     assert.deepEqual(assigned.customRole, { id: coordinator.id, name: coordinator.name });
     await write(b, 'PUT', memberB + '/role', { roleId: observer.id }, 200, 'asignar rol de B');
     await write(a, 'DELETE', coordinatorPath, undefined, 409, 'un rol asignado no se puede borrar');
+  });
+
+  await context.test('QA-03 · permisos de OT y repeticiones conservan auditoría y alcance', async () => {
+    const workRole = await write(a, 'POST', pathA + '/roles', {
+      name: 'Operación', permissions: ['WORK_ORDERS_EXECUTE'],
+    }, 201, 'crear rol restringido a asignaciones propias');
+    assert.deepEqual(workRole.permissions, ['WORK_ORDERS_EXECUTE']);
+    const workRolePath = pathA + '/roles/' + workRole.id;
+    const teamRole = await write(a, 'PUT', workRolePath, {
+      name: 'Oficina', permissions: ['WORK_ORDERS_SUPERVISE', 'WORK_ORDERS_PLAN'],
+    }, 200, 'normalizar permisos de oficina y supervisión');
+    assert.deepEqual(teamRole.permissions, ['WORK_ORDERS_READ', 'WORK_ORDERS_PLAN', 'WORK_ORDERS_SUPERVISE']);
+    assert.deepEqual(await write(a, 'PUT', workRolePath, {
+      name: ' Oficina ', permissions: ['WORK_ORDERS_PLAN', 'WORK_ORDERS_SUPERVISE'],
+    }, 200, 'repetir la edición normalizada'), teamRole);
+    await write(a, 'PUT', workRolePath, {
+      name: ' coordinación ', permissions: ['WORK_ORDERS_EXECUTE'],
+    }, 409, 'rechazar colisión de nombre en edición');
+    const countChanges = (kind, match) => migration.auditEvent.count({
+      where: { kind, organizationId: north.id, ...match },
+    });
+    assert.equal(await countChanges('ROLE_UPDATED', { targetRoleId: workRole.id }), 1);
+    const granted = await write(a, 'POST', pathA + '/members', { email: operator.email }, 201,
+      'repetir el alta de un miembro vigente conserva el rol');
+    assert.deepEqual(granted.customRole, { id: coordinator.id, name: coordinator.name });
+    const reassigned = await write(a, 'PUT', memberA + '/role', { roleId: coordinator.id }, 200,
+      'repetir la asignación del rol vigente');
+    assert.deepEqual(reassigned, granted);
+    assert.equal(await countChanges('MEMBERSHIP_GRANTED', { subjectUserId: operator.id }), 1);
+    assert.equal(await countChanges('MEMBERSHIP_ROLE_SET', {
+      subjectUserId: operator.id, targetRoleId: coordinator.id,
+    }), 1);
+    await write(a, 'DELETE', workRolePath, undefined, 204, 'eliminar rol de prueba sin asignaciones');
   });
 
   await context.test('cambiar de empresa conserva reglas distintas y delegación acotada', async () => {
@@ -111,6 +155,9 @@ test('RBAC por membresía y aislamiento entre organizaciones en PostgreSQL', { t
     assert.deepEqual((await read(member, pathB, 200, 'permisos de B')).permissions, readerPermissions);
     await write(member, 'POST', pathB + '/members', { email: trainee.email }, 403, 'solo lectura en B');
     await activate(north.id);
+    await write(member, 'POST', pathA + '/members', {
+      email: 'inexistente-' + namespace + '@example.invalid',
+    }, 404, 'la membresía requiere una cuenta provisionada');
     await write(member, 'PUT', memberA + '/role', { roleId: null }, 403, 'un delegado no asigna roles');
     await write(member, 'DELETE', pathA + '/members/' + accountA.id, undefined, 403, 'el delegado no revoca al propietario');
     const joined = await write(member, 'POST', pathA + '/members', { email: trainee.email }, 201, 'el delegado incorpora un miembro básico');
@@ -119,6 +166,7 @@ test('RBAC por membresía y aislamiento entre organizaciones en PostgreSQL', { t
     await write(member, 'DELETE', traineeA, undefined, 403, 'el delegado no revoca miembros con rol personalizado');
     await write(a, 'PUT', traineeA + '/role', { roleId: null }, 200, 'quitar rol personalizado');
     await write(member, 'DELETE', traineeA, undefined, 204, 'el delegado puede revocar al miembro básico');
+    await write(member, 'DELETE', traineeA, undefined, 404, 'una segunda revocación no cambia la membresía');
   });
 
   await context.test('los cambios se reflejan en la siguiente petición sin volver a iniciar sesión', async () => {

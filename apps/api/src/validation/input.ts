@@ -25,3 +25,12 @@ export function uuid(value: unknown, field: string): string {
   }
   return value.toLowerCase();
 }
+
+export const pageSize = 25;
+
+export function pageNumber(value: unknown): number {
+  if (typeof value !== 'string' || !/^[1-9]\d{0,5}$/.test(value)) {
+    throw new BadRequestException('Página inválida.');
+  }
+  return Number(value);
+}

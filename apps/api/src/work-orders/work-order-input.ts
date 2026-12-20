@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { WorkOrderPriority, WorkOrderStatus } from '../generated/prisma/client.js';
 import { quantity } from '../inventory/inventory-input.js';
-import { fields, text, uuid } from '../validation/input.js';
+import { fields, pageNumber, text, uuid } from '../validation/input.js';
 
 export const actions = [
   'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
@@ -22,10 +22,9 @@ export function orderFilters(query: Record<string, unknown>) {
     throw new BadRequestException('Filtro desconocido.');
   }
   const { page = '1', status, search } = query;
-  if (typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) throw new BadRequestException('Página inválida.');
   const state = Object.values(WorkOrderStatus).find((item) => item === status);
   if (status !== undefined && !state) throw new BadRequestException('Estado inválido.');
-  return { page: Number(page), status: state, search: search === undefined ? undefined : text(search, 'search', 160) };
+  return { page: pageNumber(page), status: state, search: search === undefined ? undefined : text(search, 'search', 160) };
 }
 
 function plan(input: Record<string, unknown>) {

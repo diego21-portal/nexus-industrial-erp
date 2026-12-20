@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, type OrganizationPermission } from '../generated/prisma/client.js';
 import { effectiveOrganizationPermissions } from '../organizations/organization-permissions.js';
+import { pageSize } from '../validation/input.js';
 import { orderFilters } from './work-order-input.js';
 import { allowedActions, visibleOrders } from './work-order-rules.js';
 
@@ -36,7 +37,6 @@ export async function listOrders(tx: Transaction, access: Access, query: Record<
     const contains = search.replace(/[\\%_]/g, '\\$&');
     where.OR = [{ title: { contains, mode: 'insensitive' } }, { requester: { contains, mode: 'insensitive' } }];
   }
-  const pageSize = 25;
   const rows = await tx.workOrder.findMany({
     where, select: summarySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     skip: (page - 1) * pageSize, take: pageSize + 1,

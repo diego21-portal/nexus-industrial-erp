@@ -82,6 +82,7 @@ test('inventario multiempresa con PostgreSQL real', { timeout: 120_000 }, async 
     assert.equal(materialB.sku, materialA.sku);
     assert.equal(warehouseA.code, 'CENTRAL');
     assert.equal(warehouseB.code, warehouseA.code);
+    await post(a, invA + '/materials', { ...materialInput, sku: 'FALSO', isDivisible: 'false' }, 400);
     await post(a, invA + '/materials', { ...materialInput, sku: 'Rod-001' }, 409);
     await post(a, invA + '/warehouses', { ...warehouseInput, code: 'Central' }, 409);
     await get(browser(base), invA + '/materials', 401);
@@ -112,6 +113,7 @@ test('inventario multiempresa con PostgreSQL real', { timeout: 120_000 }, async 
       await post(member, invA + '/movements', { ...entry, quantity }, 400);
     }
     await post(member, invA + '/movements', { ...entry, reason: '  ' }, 400);
+    await post(member, invA + '/movements', { ...entry, kind: 'RESERVE' }, 400);
     const recorded = await post(member, invA + '/movements', entry, 201);
     const replay = await post(member, invA + '/movements', entry, 201);
     assert.deepEqual(replay, recorded);
@@ -215,5 +217,25 @@ test('inventario multiempresa con PostgreSQL real', { timeout: 120_000 }, async 
     status(await a.request(invA + '/reservations', { method: 'POST', body: reserveInput }), 404, 'reservas internas');
     await put(a, orgA + '/members/' + operator.id + '/role', { roleId: null }, 200);
     await assert.rejects(service.reserve(operator.id, north.id, reserveInput), (error) => error.getStatus?.() === 403);
+  });
+
+  await context.test('QA-05 · paginar saldos conserva el listado original y su alcance', async () => {
+    const materials = await migration.material.createManyAndReturn({
+      data: Array.from({ length: 26 }, (_, index) => ({
+        organizationId: north.id, sku: 'PAG-' + index, name: 'Repuesto', unit: 'unidad', isDivisible: false,
+      })),
+    });
+    for (const { id } of materials) {
+      await service.recordMovement(ownerA.id, north.id, { ...entry, materialId: id, requestId: randomUUID() });
+    }
+    const all = await get(a, invA + '/balances');
+    const first = await get(a, invA + '/balances?page=1');
+    const second = await get(a, invA + '/balances?page=2');
+    assert.equal(first.length, 25);
+    assert(second.length > 0);
+    assert.deepEqual([...first, ...second], all);
+    assert.deepEqual(await get(a, invA + '/balances?page=3'), []);
+    for (const invalid of ['0', '1.5', '1&page=2', '1000000']) await get(a, invA + '/balances?page=' + invalid, 400);
+    await get(a, invB + '/balances?page=1', 404);
   });
 });

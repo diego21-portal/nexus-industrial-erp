@@ -101,8 +101,20 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     assert.equal(supplier.code, otherSupplier.code);
     assert.equal(order.status, 'BORRADOR');
     assert.equal(order.total, '12.50');
+    const foreignOrders = otherPath + '/purchases/orders';
+    const foreignOrder = await post(foreign, foreignOrders, {
+      supplierId: otherSupplier.id,
+      lines: [{ materialId: outsideMaterial.id, quantity: '2', unitPrice: '3.00' }],
+    });
     await get(foreign, orders, 404);
+    assert.deepEqual((await get(receiver, orders)).map(({ id }) => id), [order.id]);
+    assert.deepEqual((await get(foreign, foreignOrders)).map(({ id }) => id), [foreignOrder.id]);
+    await get(foreign, foreignOrders + '/' + order.id, 404);
+    await post(foreign, foreignOrders + '/' + order.id + '/cancel', { reason: 'Otro pedido' }, 404);
+    assert.equal((await get(buyer, orders + '/' + order.id)).status, 'BORRADOR');
     await get(receiver, inventoryPath + '/balances', 403);
+    assert.deepEqual((await get(receiver, suppliers)).map(({ id }) => id), [supplier.id]);
+    await post(buyer, suppliers, { code: ' NORD ', name: 'Duplicado' }, 409);
     const catalog = await get(receiver, purchases + '/catalog');
     assert.deepEqual(new Set(catalog.materials.map(({ id }) => id)), new Set([material.id, fractional.id]));
     assert.deepEqual(catalog.warehouses.map(({ id }) => id), [warehouse.id]);
@@ -110,6 +122,13 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     await post(buyer, orders, {
       ...orderInput, lines: [{ ...orderInput.lines[0], materialId: outsideMaterial.id }],
     }, 404);
+    await post(buyer, orders, {
+      ...orderInput, lines: [{ ...orderInput.lines[0], quantity: '0.5' }],
+    }, 400);
+    await get(approver, purchases + '/approval-limits', 403);
+    await put(approver, limit(approverUser), { maxAmount: '100.00' }, 403);
+    assert.deepEqual(await get(owner, purchases + '/approval-limits'), []);
+    await put(owner, limit(users[4]), { maxAmount: '100.00' }, 404);
     const rounding = await post(buyer, orders, {
       supplierId: supplier.id, lines: [{ materialId: fractional.id, quantity: '0.5', unitPrice: '0.01' }],
     });
@@ -126,6 +145,7 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     await put(owner, limit(buyerUser), { maxAmount: '100.00' });
     await orderAction(buyer, order, 'approve', {}, 403);
     await orderAction(receiver, order, 'approve', {}, 403);
+    await orderAction(approver, order, 'approve', {}, 403);
     await put(owner, limit(approverUser), { maxAmount: '12.49' });
     await orderAction(approver, order, 'approve', {}, 403);
     await put(owner, limit(approverUser), { maxAmount: '12.50' });
@@ -136,6 +156,30 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     assert.equal(approved.status, 'APROBADA');
     assert.deepEqual(await get(owner, inventoryPath + '/balances'), []);
     await orderAction(receiver, order, 'receive', { ...delivery, warehouseId: outsideWarehouse.id }, 404);
+    await orderAction(receiver, order, 'receive', {
+      ...delivery, lines: [{ orderLineId: edited.lines[0].id, quantity: '1' }],
+    }, 404);
+  });
+
+  await context.test('QA-07 · edición y cancelación reservadas a quien creó el borrador', async () => {
+    const reason = { reason: 'Solicitud reemplazada' };
+    const empty = await post(buyer, orders, { supplierId: supplier.id, lines: [] });
+    await orderAction(buyer, empty, 'submit', {}, 400);
+    await put(owner, orders + '/' + empty.id, orderInput, 403);
+    await orderAction(receiver, empty, 'cancel', reason, 403);
+    await orderAction(owner, empty, 'cancel', reason, 403);
+    assert.equal((await orderAction(buyer, empty, 'cancel', reason)).status, 'CANCELADA');
+    const cancelled = await get(buyer, orders + '/' + empty.id);
+    assert.equal(cancelled.lines.length, 0);
+    assert.deepEqual(cancelled.events.map(({ toStatus }) => toStatus).sort(), ['BORRADOR', 'CANCELADA']);
+    assert.equal(cancelled.events.find(({ toStatus }) => toStatus === 'CANCELADA').reason, reason.reason);
+
+    const draft = await post(buyer, orders, orderInput);
+    await orderAction(approver, draft, 'submit', {}, 403);
+    assert.equal((await orderAction(owner, draft, 'submit')).status, 'PENDIENTE');
+    await orderAction(receiver, draft, 'cancel', reason, 403);
+    assert.equal((await orderAction(approver, draft, 'cancel', reason)).status, 'CANCELADA');
+    assert.deepEqual(await get(owner, inventoryPath + '/balances'), []);
   });
 
   await context.test('QA-08 · reintentos, concurrencia y rollback de recepción', async () => {
@@ -206,6 +250,44 @@ test('compras y recepción con PostgreSQL real', { timeout: 120_000 }, async (co
     assert.equal(balance.physical, '10.000');
     assert.equal(balance.reserved, '0.000');
     assert.equal(balance.available, '10.000');
+
+    const competingWarehouse = await post(owner, inventoryPath + '/warehouses', { code: 'AUXILIAR', name: 'Auxiliar' });
+    const requestId = randomUUID();
+    const competingOrders = [];
+    for (const reference of ['Remito norte', 'Remito sur']) {
+      const draft = await post(buyer, orders, orderInput);
+      await orderAction(buyer, draft, 'submit');
+      await orderAction(approver, draft, 'approve');
+      competingOrders.push({
+        draft, body: { warehouseId: competingWarehouse.id, requestId, reference,
+          lines: [{ orderLineId: draft.lines[0].id, quantity: '10' }] },
+      });
+    }
+    const crossOrder = concurrentPurchases(appRole, inventory);
+    const raced = await Promise.allSettled(competingOrders.map(({ draft, body }) =>
+      crossOrder.service.receive(receiverUser.id, org.id, draft.id, body)));
+    assert.equal(crossOrder.connections.size, 2);
+    const winner = raced.find((result) => result.status === 'fulfilled');
+    const loser = raced.find((result) => result.status === 'rejected');
+    assert.ok(winner);
+    assert.equal(loser?.reason.getStatus?.(), 409);
+    for (const { draft, body } of competingOrders) {
+      const detail = await get(owner, orders + '/' + draft.id);
+      if (draft.id === winner.value.orderId) {
+        assert.equal(detail.status, 'RECIBIDA');
+        assert.deepEqual(await orderAction(receiver, draft, 'receive', body), winner.value);
+        assert.equal(detail.receipts.length, 1);
+      } else {
+        assert.equal(detail.status, 'APROBADA');
+        assert.equal(detail.lines[0].receivedQuantity, '0.000');
+        assert.equal(detail.receipts.length, 0);
+        await orderAction(receiver, draft, 'receive', body, 409);
+      }
+    }
+    const position = { ...stock, warehouseId: competingWarehouse.id };
+    assert.equal(await migration.stockMovement.count({ where: position }), 1);
+    assert.equal((await migration.stockBalance.findFirstOrThrow({ where: position })).physical.toFixed(3), '10.000');
+
     await put(owner, orgPath + '/members/' + receiverUser.id + '/role', { roleId: null });
     await orderAction(receiver, order, 'receive', delivery, 403);
     await request(owner, 'DELETE', orgPath + '/members/' + approverUser.id, undefined, 204);
