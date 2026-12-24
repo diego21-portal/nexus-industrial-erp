@@ -1,6 +1,6 @@
 # Modelo conceptual de datos
 
-Modelo conceptual del MVP y de mantenimiento preventivo v0.7.0. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
+Modelo conceptual del MVP, mantenimiento preventivo y planos. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
 
 ## Identidad y pertenencia
 
@@ -62,6 +62,23 @@ El vencimiento generado identifica la intervención dentro de un plan y una empr
 
 El próximo vencimiento se mantiene como fecha de calendario. Al generar, se escribe la OT y se avanza la fecha del plan en la misma transacción. La pausa conserva la fecha para reanudar el recorrido desde allí. [Reglas de mantenimiento](../requirements/SRS.md#6-mantenimiento-preventivo) · [ADR de recurrencia](../adr/0007-preventive-maintenance.md).
 
+## Planos y revisiones
+
+```mermaid
+erDiagram
+    ORGANIZACION ||--o{ PLANO : registra
+    PLANO ||--o{ REVISION : versiona
+    MEMBRESIA ||--o{ REVISION : carga
+    MEMBRESIA |o--o{ REVISION : aprueba
+    OT ||--o{ PLANO_VINCULADO : utiliza
+    REVISION ||--o{ PLANO_VINCULADO : identifica
+    HISTORIAL_OT ||--o| PLANO_VINCULADO : registra
+```
+
+Cada plano conserva un código normalizado único en la empresa. Cada revisión fija los bytes, su tamaño y su huella. El número de revisión es único por plano. Al aprobar, se guardan la fecha y una membresía distinta de quien cargó el archivo.
+
+La relación de OT almacena el identificador de la revisión exacta. Las claves compuestas preservan empresa, plano y orden. Hay una sola fila por plano y OT, incluso si después se aprueban más revisiones. El evento del vínculo forma parte del historial de la orden y se confirma en la misma transacción. [ADR de revisiones](../adr/0008-drawing-revisions.md).
+
 ## Claves y aislamiento
 
 Los identificadores internos usan UUID. Las claves compuestas acotan las relaciones a una organización. Una línea de OT identifica orden, material y depósito. Una reserva vinculada a OT referencia esa línea con `(organization_id, work_order_id, material_id, warehouse_id)`. El saldo se identifica por organización, material y depósito.
@@ -96,4 +113,4 @@ Para cada organización, depósito y material, partir de cero y registrar el sal
 
 ## Extensiones futuras
 
-Lotes y números de serie modificarían la granularidad del stock. Documentación vincularía cada OT con la revisión exacta utilizada. Planificación añadiría dependencias y asignaciones de recursos. Estas relaciones se diseñarán al abordar cada flujo.
+Lotes y números de serie modificarían la granularidad del stock. Planificación añadiría dependencias y asignaciones de recursos. El almacenamiento de objetos podrá evaluarse para volúmenes de planos superiores a los del entorno de demostración. Estas relaciones se diseñarán al abordar cada flujo.

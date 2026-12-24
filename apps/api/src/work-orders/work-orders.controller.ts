@@ -1,6 +1,7 @@
-import type { IncomingMessage } from 'node:http';
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req, UseFilters } from '@nestjs/common';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req, Res, UseFilters } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service.js';
+import { sendPdf } from '../documents/pdf.js';
 import { BusinessErrors } from '../validation/business-errors.js';
 import { WorkOrdersService } from './work-orders.service.js';
 
@@ -42,6 +43,30 @@ export class WorkOrdersController {
   ) {
     const { userId } = await this.auth.requireSession(request);
     return this.orders.detail(userId, organizationId, id);
+  }
+
+  @Get(':id/documents/options')
+  @Header('Cache-Control', 'no-store')
+  async documentOptions(
+    @Req() request: IncomingMessage,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const { userId } = await this.auth.requireSession(request);
+    return this.orders.documentOptions(userId, organizationId, id, query);
+  }
+
+  @Get(':id/documents/:revisionId/file')
+  async documentFile(
+    @Req() request: IncomingMessage,
+    @Res() response: ServerResponse,
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('revisionId', ParseUUIDPipe) revisionId: string,
+  ) {
+    const { userId } = await this.auth.requireSession(request);
+    sendPdf(response, await this.orders.documentFile(userId, organizationId, id, revisionId));
   }
 
   @Post()

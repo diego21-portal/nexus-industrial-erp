@@ -1,0 +1,375 @@
+openapi: 3.1.0
+info:
+  title: Nexus Industrial ERP · Planos y revisiones
+  version: 0.8.0
+  description: |
+    La organización de la ruta y la membresía activa determinan qué planos se pueden consultar.
+    DOCUMENTS_READ permite consultar el catálogo y las revisiones aprobadas de la empresa.
+    DOCUMENTS_MANAGE permite registrar planos y cargar archivos. DOCUMENTS_APPROVE permite aprobar archivos
+    cargados por otra persona. Ambos permisos de escritura incluyen lectura y acceso a revisiones pendientes.
+    El acceso a archivos vinculados a una OT también está disponible en el contrato de órdenes de trabajo.
+
+    Para mutar datos, enviá la cookie y X-CSRF-Token de la sesión vigente. El origen validado debe coincidir
+    con APP_ORIGIN. Si falta Origin, la API valida el origen de Referer.
+servers:
+  - url: http://127.0.0.1:5173
+    description: Desarrollo local con el proxy de Vite.
+tags:
+  - name: Planos
+    description: Catálogo, carga, aprobación y descarga de revisiones.
+security:
+  - session: []
+  - localSession: []
+paths:
+  /api/organizations/{organizationId}/documents:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      operationId: listDocuments
+      tags: [Planos]
+      summary: Consultar los planos de la empresa
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - name: search
+          in: query
+          description: Texto literal a buscar en el código o nombre.
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '200':
+          description: Página de planos autorizados.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+    post:
+      operationId: createDocument
+      tags: [Planos]
+      summary: Registrar un plano
+      description: Requiere DOCUMENTS_MANAGE. El código se recorta, se convierte a mayúsculas y es único en la empresa.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DocumentInput' }
+      responses:
+        '201':
+          description: Plano registrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Document' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: DOCUMENT_CODE_EXISTS indica que el código normalizado ya existe en la empresa.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/documents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      operationId: getDocument
+      tags: [Planos]
+      summary: Consultar un plano y sus revisiones visibles
+      description: Con DOCUMENTS_MANAGE o DOCUMENTS_APPROVE se incluyen también las revisiones pendientes.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Plano y página de revisiones. No incluye los bytes del PDF.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/documents/{id}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      operationId: uploadDocumentRevision
+      tags: [Planos]
+      summary: Cargar una revisión PDF
+      description: |
+        Requiere DOCUMENTS_MANAGE. El cuerpo son los bytes del archivo PDF sin compresión adicional.
+        El servidor valida el tipo, el tamaño de hasta 2 MiB y los marcadores inicial y final.
+        Conservá requestId y los mismos bytes si se pierde la respuesta. La combinación empresa, plano,
+        persona y requestId identifica la carga. Tras revalidar permisos, la repetición recupera esa
+        revisión y sus metadatos vigentes. Si el archivo cambia, usá una nueva clave de solicitud.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - name: requestId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Id' }
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Metadatos de la revisión nueva o recuperada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Revision' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '408':
+          description: FILE_TIMEOUT indica que la carga no se completó a tiempo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: REQUEST_REUSED indica otra huella para la misma clave. DOCUMENT_REVISION_LIMIT indica que se alcanzó el límite de numeración.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413':
+          description: FILE_TOO_LARGE indica más de 2.097.152 bytes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '415':
+          description: INVALID_FILE_TYPE indica que no se recibió application/pdf compatible.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/documents/{id}/revisions/{revisionId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/DocumentId'
+      - $ref: '#/components/parameters/RevisionId'
+    post:
+      operationId: approveDocumentRevision
+      tags: [Planos]
+      summary: Aprobar una revisión
+      description: |
+        Requiere DOCUMENTS_APPROVE y una persona distinta de quien cargó esos bytes.
+        Repetir una aprobación autorizada conserva la fecha y la auditoría originales.
+        Admite un cuerpo JSON vacío o prescindir del cuerpo.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+            example: {}
+      responses:
+        '201':
+          description: Metadatos de la revisión aprobada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Revision' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/documents/{id}/revisions/{revisionId}/file:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/DocumentId'
+      - $ref: '#/components/parameters/RevisionId'
+    get:
+      operationId: downloadDocumentRevision
+      tags: [Planos]
+      summary: Descargar el PDF de una revisión
+      description: La membresía y el permiso se validan en la descarga. Leer un PDF pendiente requiere DOCUMENTS_MANAGE o DOCUMENTS_APPROVE.
+      responses:
+        '200': { $ref: '#/components/responses/Pdf' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-nexus_session
+    localSession:
+      type: apiKey
+      in: cookie
+      name: nexus_session
+      description: Cookie del entorno de desarrollo con excepción HTTPS local habilitada.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    DocumentId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    RevisionId:
+      name: revisionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    Page:
+      name: page
+      in: query
+      schema: { type: string, pattern: '^[1-9][0-9]{0,5}$', default: '1' }
+  responses:
+    Pdf:
+      description: PDF descargable de la revisión autorizada.
+      headers:
+        Content-Disposition:
+          schema: { type: string }
+          description: Descarga como adjunto con nombre controlado por el servidor.
+          example: 'attachment; filename="plano-revision-1.pdf"'
+        Cache-Control:
+          schema: { type: string, const: 'private, no-store' }
+        X-Content-Type-Options:
+          schema: { type: string, const: nosniff }
+        Content-Security-Policy:
+          schema: { type: string, const: "sandbox; default-src 'none'" }
+      content:
+        application/pdf:
+          schema: { type: string, format: binary }
+    BadRequest:
+      description: Parámetros, campos o marcadores del archivo inválidos.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: Se requiere una sesión vigente.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Permiso insuficiente, revisión propia o verificación de origen o CSRF fallida.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Recurso inexistente o fuera del alcance actual.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Failure:
+      description: Error inesperado con referencia para seguimiento.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: El servicio no está disponible.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Id:
+      type: string
+      format: uuid
+    DocumentInput:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+      examples:
+        - code: PRENSA-01
+          name: Conjunto del eje de prensa
+    Document:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        code: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+    DocumentPage:
+      type: object
+      additionalProperties: false
+      required: [page, hasMore, documents]
+      properties:
+        page: { type: integer, minimum: 1, maximum: 999999 }
+        hasMore: { type: boolean }
+        documents:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/Document' }
+    DocumentDetail:
+      type: object
+      additionalProperties: false
+      required: [document, revisions]
+      properties:
+        document: { $ref: '#/components/schemas/Document' }
+        revisions:
+          type: object
+          additionalProperties: false
+          required: [page, hasMore, items]
+          properties:
+            page: { type: integer, minimum: 1, maximum: 999999 }
+            hasMore: { type: boolean }
+            items:
+              type: array
+              maxItems: 25
+              items: { $ref: '#/components/schemas/Revision' }
+    Revision:
+      type: object
+      additionalProperties: false
+      required: [id, number, byteLength, sha256, uploadedByUserId, createdAt, approvedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        number: { type: integer, minimum: 1 }
+        byteLength: { type: integer, minimum: 14, maximum: 2097152 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        uploadedByUserId: { $ref: '#/components/schemas/Id' }
+        createdAt: { type: string, format: date-time }
+        approvedAt:
+          description: Momento de aprobación. Una revisión pendiente tiene null.
+          anyOf:
+            - { type: string, format: date-time }
+            - { type: 'null' }
+    Problem:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        correlationId: { $ref: '#/components/schemas/Id' }

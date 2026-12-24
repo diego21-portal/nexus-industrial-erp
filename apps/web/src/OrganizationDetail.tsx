@@ -9,6 +9,7 @@ import { OrganizationWorkOrders } from './OrganizationWorkOrders';
 import { OrganizationPurchases } from './OrganizationPurchases';
 import { OrganizationRoles } from './OrganizationRoles';
 import { OrganizationMaintenance } from './OrganizationMaintenance';
+import { OrganizationDocuments } from './OrganizationDocuments';
 
 type Scope = { kind: 'loading' } | { kind: 'ready'; data: OrganizationAccess } | { kind: 'failed'; error: string };
 type Feedback = { kind: 'notice' | 'error'; message: string };
@@ -237,6 +238,20 @@ export function OrganizationDetail({
               onStockChange={() => setInventoryRevision((revision) => revision + 1)}
               openRequest={openWorkOrder}
               onOrderChange={() => setMaintenanceRevision((revision) => revision + 1)}
+            />
+          )}
+          {data.organization.permissions.includes('DOCUMENTS_READ') && (
+            <OrganizationDocuments
+              key={'documents/' + organizationId + '/' + data.organization.permissions.join('/')}
+              organizationId={organizationId}
+              userId={userId}
+              permissions={data.organization.permissions}
+              csrfToken={csrfToken}
+              busy={busy}
+              startAction={startAccessAction}
+              finishAction={finishAccessAction}
+              onSessionExpired={onSessionExpired}
+              onAccessChange={refreshPermissions}
             />
           )}
           {data.organization.permissions.includes('MAINTENANCE_READ') && (

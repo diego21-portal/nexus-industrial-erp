@@ -16,6 +16,7 @@ Probabilidad e impacto son estimaciones cualitativas. La revisión de v0.6.0 se 
 | R-08 | P1 | Retrasar la primera demo por incorporar servicios sin un caso de uso | Alta | Alto | Limitar cada incremento al [alcance del MVP](requirements/MVP.md). Requerir un problema medible y una decisión documentada para agregar infraestructura. | Cada sprint hasta v0.6.0 | Abierto |
 | R-09 | P1 | Obtener resultados locales que CI no puede reproducir | Media | Alto | Fijar versiones verificadas y lockfile. Comparar instalación limpia, build y prueba de conexión a PostgreSQL en ambos entornos. | v0.1.0 y cambios de dependencias | Abierto |
 | R-10 | P1 | Dificultar la operación en planta con formularios inaccesibles o consultas lentas | Media | Alto | Probar teclado y móvil desde la primera pantalla. Medir listados representativos con datos sintéticos y conservar la línea base de QA-13 y QA-14. | Primera UI y antes de v1.0.0 | Abierto |
+| R-11 | P0 | Una OT cerrada pierde la revisión utilizada o se expone un PDF a otra empresa | Media | Alto | Conservar una revisión fija por plano y OT. Verificar la descarga contra la sesión, la empresa y el acceso vigente al catálogo o a la orden. Probar QA-19 a QA-21 con PDF sintéticos. | v0.8.0 | Revisar evidencia |
 
 ## Revisión de la candidata v0.6.0
 

@@ -230,7 +230,7 @@ export function OrganizationWorkOrders({
       {view.kind === 'list' && <OrderList data={view.data} filters={filters} disabled={disabled}
         filter={(query) => void load(undefined, query)} open={(id) => void load(id, filters)} />}
       {view.kind === 'detail' && <WorkOrderDetail key={view.order.id + '/' + view.order.version}
-        order={view.order} catalog={view.catalog} disabled={disabled} send={send} />}
+        organizationId={organizationId} order={view.order} catalog={view.catalog} disabled={disabled} send={send} />}
     </section>
   );
 }

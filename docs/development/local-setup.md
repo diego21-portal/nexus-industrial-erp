@@ -33,7 +33,7 @@ El workspace permite los scripts de instalación de Prisma y sus motores para la
 2. En otra terminal, ejecutá `pnpm dev:web`. Vite recarga cambios en la web. Su proxy reenvía `/api/`, `/health/live` y `/health/ready` a la API local, con el mismo `API_PORT`.
 3. Abrí [Nexus local](http://127.0.0.1:5173). La vista de estado indica la conectividad. Para entrar al sistema, [creá una cuenta de demo](identity.md#provisionar-cuentas-locales).
 
-La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes conservando el volumen. La v0.7.0 agrega mantenimiento preventivo y conserva las OT, roles y demás datos existentes. El propietario dispone de los permisos nuevos y puede delegarlos. Si tenés datos que querés conservar, hacé una copia antes de migrar. [Actualización a v0.6.0](upgrade-v0.6.md) · [Actualización a v0.7.0](maintenance.md#actualización-desde-v060). Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
+La base escucha en `127.0.0.1:55432`. Compose inicializa `nexus` y separa los roles `nexus_app` y `nexus_migrator`. `pnpm db:migrate` aplica las migraciones pendientes conservando el volumen. La v0.8.0 agrega el catálogo de planos, revisiones y vínculos y conserva las OT, roles y demás datos existentes. El propietario dispone de los permisos nuevos y puede delegarlos. Si tenés datos que querés conservar, hacé una copia antes de migrar. [Actualización a v0.6.0](upgrade-v0.6.md) · [Actualización a v0.7.0](maintenance.md#actualización-desde-v060) · [Actualización a v0.8.0](documents.md#actualización-desde-v070). Los cambios de contraseña en `.env` se aplican durante la primera inicialización de un volumen. PostgreSQL 18 monta el directorio padre `/var/lib/postgresql`. [Referencia de la imagen oficial de PostgreSQL](https://github.com/docker-library/docs/tree/master/postgres#pgdata).
 
 Para detener el entorno, interrumpí ambos procesos de Node y ejecutá `docker compose stop db`. El volumen conserva el estado.
 
@@ -60,7 +60,7 @@ pnpm test
 pnpm build
 ```
 
-La CI aplica las migraciones sobre PostgreSQL real y comprueba sesiones, permisos por empresa, inventario, compras, OT, mantenimiento, conciliación del historial y el experimento de RLS aislado. Playwright ejecuta los recorridos del MVP y de mantenimiento. [Demo del MVP](../demo/README.md) · [Demo de mantenimiento](maintenance.md). [Workflow del repositorio](../../.github/workflows/ci.yml).
+La CI aplica las migraciones sobre PostgreSQL real y comprueba sesiones, permisos por empresa, inventario, compras, OT, mantenimiento, planos, conciliación del historial y el experimento de RLS aislado. Playwright ejecuta los recorridos de negocio. [Demo del MVP](../demo/README.md) · [Demo de mantenimiento](maintenance.md). [Workflow del repositorio](../../.github/workflows/ci.yml).
 
 Para probar la demo en Chromium, usá una base local descartable ya migrada y liberá los puertos 3106 y 4173. Ejecutá desde la raíz:
 
@@ -74,4 +74,4 @@ Remove-Item Env:NEXUS_IDENTITY_TEST_DB
 
 En Bash, la variable se puede limitar al comando con `NEXUS_IDENTITY_TEST_DB=disposable pnpm test:e2e`. Playwright lanza su API y web y escribe capturas en `test-results/`. En Linux, si el navegador informa bibliotecas ausentes, instalá los requisitos con `pnpm exec playwright install --with-deps --only-shell chromium`. Si el contenedor de PostgreSQL informa que el script de inicio no es legible, comprobá el permiso de lectura de `infrastructure/docker/init-postgres.sh` antes de reiniciarlo.
 
-Los informes de QA registran los ensayos y resultados por versión. [v0.6.0](../testing/v0.6.0.md) · [v0.7.0](../testing/v0.7.0.md).
+Los informes de QA registran los ensayos y resultados por versión. [v0.6.0](../testing/v0.6.0.md) · [v0.7.0](../testing/v0.7.0.md) · [v0.8.0](../testing/v0.8.0.md).

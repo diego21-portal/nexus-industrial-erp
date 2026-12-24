@@ -7,7 +7,10 @@ const errors: Record<number, [string, string]> = {
   401: ['SESSION_EXPIRED', 'Volvé a iniciar sesión.'],
   403: ['FORBIDDEN', 'No tenés permiso para esta operación.'],
   404: ['NOT_FOUND', 'El recurso solicitado no está disponible.'],
+  408: ['FILE_TIMEOUT', 'Se agotó el tiempo de carga. Volvé a intentarlo.'],
   409: ['CONFLICT', 'Actualizá la orden antes de continuar.'],
+  413: ['FILE_TOO_LARGE', 'El archivo debe pesar como máximo 2 MiB.'],
+  415: ['INVALID_FILE_TYPE', 'Cargá el archivo PDF sin comprimir.'],
   429: ['RATE_LIMITED', 'Esperá antes de volver a intentar.'],
   500: ['INTERNAL_ERROR', 'No se pudo completar la operación.'],
   503: ['UNAVAILABLE', 'El servicio no está disponible.'],
@@ -25,7 +28,10 @@ export class BusinessErrors implements ExceptionFilter {
     const message = (status === 400 || status === 409) && error instanceof HttpException ? error.message : description;
     Logger.warn({ code, correlationId, status }, 'BusinessApi');
     const response = host.switchToHttp().getResponse<ServerResponse>();
-    response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    response.writeHead(status, {
+      'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+      ...(status === 408 || status === 413 ? { Connection: 'close' } : {}),
+    });
     response.end(JSON.stringify({ code, message, correlationId }));
   }
 }

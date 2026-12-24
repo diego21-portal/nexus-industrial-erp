@@ -18,6 +18,9 @@ const permissionNames: Record<OrganizationPermission, string> = {
   WORK_ORDERS_EXECUTE: 'Ver y ejecutar mis trabajos asignados',
   MAINTENANCE_READ: 'Ver activos y planes preventivos',
   MAINTENANCE_MANAGE: 'Gestionar activos y planes preventivos',
+  DOCUMENTS_READ: 'Ver planos y descargar revisiones aprobadas',
+  DOCUMENTS_MANAGE: 'Registrar planos y cargar revisiones',
+  DOCUMENTS_APPROVE: 'Aprobar revisiones de planos',
 };
 
 type RoleFormProps = {

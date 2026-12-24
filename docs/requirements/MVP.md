@@ -22,4 +22,4 @@ Usá esta lista para repetir la evaluación en cada instalación candidata. El i
 - [ ] Probar con conexiones independientes la concurrencia que la demo visual no demuestra. Conciliar movimientos y saldos tras las operaciones.
 - [ ] Revisar [riesgos abiertos](../risk-register.md), documentar los límites de uso y adjuntar evidencia al PR del hito.
 
-CMMS, revisiones de planos, planificación, notificaciones e indicadores se incorporan después, reutilizando la misma OT como se indica en el [roadmap](../roadmap.md).
+La OT se amplía en los hitos siguientes. Mantenimiento llega en v0.7.0 y las revisiones de planos en v0.8.0. Planificación, notificaciones e indicadores siguen en el [roadmap](../roadmap.md).

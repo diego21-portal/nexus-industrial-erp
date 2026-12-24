@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { IdentityRequestError } from './api-client.ts';
 import { createIdentityApi } from './identity-api.ts';
-import { createWorkOrdersApi, type Intent } from './work-orders-api.ts';
+import { attachedPdf, createWorkOrdersApi, type Intent } from './work-orders-api.ts';
 import { decimalInput } from './decimal.ts';
 import { amount, workError } from './work-order-labels.ts';
 
@@ -86,4 +86,23 @@ test('las unidades usan precisión decimal de extremo a extremo', () => {
   assert.equal(amount('0.000'), '0');
   assert.equal(amount('10.000'), '10');
   assert.equal(amount('999999999999999.999'), '999999999999999,999');
+});
+
+test('el selector de planos y el PDF conservan el alcance exacto de la OT', async () => {
+  const entry = { documentId: 'plano-1', revisionId: 'rev-2', code: 'MOT-001', name: 'Soporte', number: 2 };
+  const api = createWorkOrdersApi(async (url, options) => {
+    assert.equal(url, '/api/organizations/Empresa%20A/work-orders/ot%201/documents/options?page=2&search=MOT+%26+eje');
+    assert.equal(options?.credentials, 'same-origin');
+    assert.equal(options?.cache, 'no-store');
+    return Response.json({ page: 2, hasMore: false, documents: [entry] });
+  });
+  const signal = new AbortController().signal;
+  const page = await api.documentOptions('Empresa A', 'ot 1', { page: 2, search: 'MOT & eje' }, signal);
+  assert.deepEqual(page.documents, [entry]);
+  assert.equal(attachedPdf('A/bravo', 'ot#1', 'rev?2'), '/api/organizations/A%2Fbravo/work-orders/ot%231/documents/rev%3F2/file');
+
+  const malformed = createWorkOrdersApi(async () => Response.json({
+    page: 1, hasMore: false, documents: [{ ...entry, number: '2' }],
+  }));
+  await assert.rejects(malformed.documentOptions('org', 'ot-1', { page: 1, search: '' }, signal), { status: 'protocol' });
 });

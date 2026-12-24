@@ -2,6 +2,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, type OrganizationPermission } from '../generated/prisma/client.js';
 import { effectiveOrganizationPermissions } from '../organizations/organization-permissions.js';
 import { pageSize } from '../validation/input.js';
+import { documentSummary } from './work-order-documents.js';
 import { orderFilters } from './work-order-input.js';
 import { allowedActions, visibleOrders } from './work-order-rules.js';
 
@@ -103,6 +104,12 @@ export async function getDetail(tx: Transaction, access: Access, id: string) {
       maintenancePlan: { select: {
         id: true, title: true, instructions: true, asset: { select: { id: true, code: true, name: true } },
       } },
+      documents: {
+        orderBy: { documentId: 'asc' },
+        select: { revision: { select: { id: true, documentId: true, number: true,
+          document: { select: { code: true, name: true } },
+        } } },
+      },
       events: {
         orderBy: { version: 'asc' },
         include: {
@@ -138,6 +145,7 @@ export async function getDetail(tx: Transaction, access: Access, id: string) {
       assetId: origin.asset.id, assetCode: origin.asset.code, assetName: origin.asset.name,
       dueDate: order.maintenanceDueDate.toISOString().slice(0, 10),
     } : null,
+    documents: order.documents.map(({ revision }) => documentSummary(revision)),
     ...summary(order), scope: order.scope, materialNeeds: order.materialNeeds, assigneeActive,
     allowedActions: allowedActions(permissions, actorUserId, order, readiness),
     lines: order.lines.map((line) => {

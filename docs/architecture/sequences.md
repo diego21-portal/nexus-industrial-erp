@@ -1,6 +1,6 @@
 # Secuencias críticas del MVP
 
-Los diagramas describen operaciones de Compras, Inventario, Órdenes de trabajo y Mantenimiento. Los mensajes entre módulos son llamadas internas de la misma API. [Arquitectura](c4.md).
+Los diagramas describen operaciones de Compras, Inventario, Órdenes de trabajo, Mantenimiento y Planos. Los mensajes entre módulos son llamadas internas de la misma API. [Arquitectura](c4.md).
 
 ## Contrato común
 
@@ -128,3 +128,30 @@ sequenceDiagram
 ```
 
 La base limita a una OT por vencimiento. Un fallo revierte el nuevo trabajo y el avance del calendario. Los casos de QA comparan la respuesta de ambos actores en dos conexiones independientes, las filas persistidas y el historial tras cerrar la OT. [Evidencia de mantenimiento](../testing/v0.7.0.md).
+
+## 5. Conservar un plano en la OT
+
+Supervisión aprueba la revisión que revisó. Oficina técnica selecciona esa revisión durante la preparación. El operario descarga el PDF de su OT asignada.
+
+```mermaid
+sequenceDiagram
+    actor O as Oficina técnica
+    actor S as Supervisión
+    actor T as Operario asignado
+    participant D as API de planos
+    participant W as API de OT
+    participant P as PostgreSQL
+    O->>D: Cargar revisión 1 con clave de solicitud
+    D->>P: Guardar revisión pendiente y evento de auditoría
+    S->>D: Aprobar revisión 1
+    D->>P: Registrar aprobación de otra persona
+    O->>W: Vincular revisión 1 con versión esperada de la OT
+    W->>P: Bloquear OT y comprobar revisión aprobada y permisos
+    W->>P: Guardar vínculo, nueva versión, evento y auditoría
+    W->>P: COMMIT
+    T->>W: Solicitar la revisión 1 por la OT visible
+    W->>P: Consultar vínculo y acceso vigente
+    W-->>T: Descargar PDF de la revisión 1
+```
+
+Las revisiones siguientes se registran por separado. Aun después de cerrar la OT y aprobar otra revisión, la orden original devuelve su PDF anterior. [Demo de planos](../development/documents.md) · [Evidencia](../testing/v0.8.0.md).

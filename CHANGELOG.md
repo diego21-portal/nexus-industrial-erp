@@ -1,6 +1,16 @@
 # Historial de cambios
 
-## v0.7.0 · Candidata
+## v0.8.0 · Candidata
+
+### Planos y revisiones
+
+- Catálogo de planos por empresa y revisiones PDF de hasta 2 MiB. El reintento de carga con la misma clave y contenido conserva la revisión.
+- Gestión y aprobación con permisos separados. Otra persona autorizada aprueba la revisión y deja registro de la decisión.
+- Vínculo permanente de una revisión aprobada en la orden de trabajo. Otra revisión queda disponible para órdenes nuevas y se conserva el PDF utilizado por las órdenes anteriores.
+- Descarga privada desde el catálogo o una OT visible. El operario asignado puede consultar archivos vinculados a su propia orden.
+- Migraciones aditivas desde v0.7.0. Conservá tu configuración y hacé una copia previa cuando la base contenga datos persistentes. [Guía](docs/development/documents.md) · [OpenAPI](docs/api/documents.openapi.yaml) · [Evidencia](docs/testing/v0.8.0.md).
+
+## v0.7.0
 
 ### Mantenimiento preventivo
 

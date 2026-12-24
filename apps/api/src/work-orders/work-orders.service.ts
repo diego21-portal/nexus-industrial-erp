@@ -5,6 +5,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { activePermissions } from '../organizations/membership-access.js';
 import { createWorkOrder, workOrderReceipt } from './work-order-create.js';
+import { attachedFile, documentOptions, prepareAttachment } from './work-order-documents.js';
 import { command, creation, type Command, type Creation } from './work-order-input.js';
 import { catalog, getDetail, listOrders, type Access } from './work-order-queries.js';
 import { canAct, conflict, visibleOrders } from './work-order-rules.js';
@@ -30,6 +31,14 @@ export class WorkOrdersService {
 
   detail(actor: string, organization: string, id: string) {
     return this.withAccess(actor, organization, 'read', (tx, access) => getDetail(tx, access, id));
+  }
+
+  documentOptions(actor: string, organization: string, id: string, query: Record<string, unknown>) {
+    return this.withAccess(actor, organization, 'read', (tx, access) => documentOptions(tx, access, id, query));
+  }
+
+  documentFile(actor: string, organization: string, id: string, revisionId: string) {
+    return this.withAccess(actor, organization, 'read', (tx, access) => attachedFile(tx, access, id, revisionId));
   }
 
   create(actor: string, organization: string, body: unknown) {
@@ -84,15 +93,28 @@ export class WorkOrdersService {
     if (work.orderId === null) return createWorkOrder(tx, access, work.input, payloadHash);
 
     const updated = await changeOrder(tx, work.current, work.input);
+    const attachment = work.input.action === 'attach-document'
+      ? await prepareAttachment(tx, organizationId, updated.id, work.input.revisionId)
+      : null;
     const event = await tx.workOrderEvent.create({
       data: {
         ...key, orderId: updated.id, version: updated.version, payloadHash, fromStatus: work.current.status,
-        toStatus: updated.status, assigneeId: updated.assigneeId, note: 'note' in work.input ? work.input.note : null,
+        toStatus: updated.status, assigneeId: updated.assigneeId,
+        note: attachment?.note ?? ('note' in work.input ? work.input.note : null),
       },
     });
     await applyMaterials(tx, this.inventory, actorUserId, work.current, event.id, work.input);
+    if (attachment) await tx.workOrderDocument.create({
+      data: {
+        organizationId, orderId: updated.id, documentId: attachment.documentId,
+        revisionId: attachment.revisionId, workOrderEventId: event.id,
+      },
+    });
     await tx.auditEvent.createMany({
-      data: { kind: 'WORK_ORDER_' + action.toUpperCase(), userId: actorUserId, organizationId, workOrderEventId: event.id },
+      data: {
+        kind: 'WORK_ORDER_' + action.replaceAll('-', '_').toUpperCase(), userId: actorUserId, organizationId,
+        workOrderEventId: event.id, documentId: attachment?.documentId, documentRevisionId: attachment?.revisionId,
+      },
     });
     return workOrderReceipt(event);
   }

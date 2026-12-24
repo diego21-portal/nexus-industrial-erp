@@ -1,0 +1,116 @@
+.drawings-panel {
+  --drawings-border: #c8d6d9;
+  --drawings-surface: #f3f7f7;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawings-panel :is(h3, h4, h5, h6, p, ul) {
+  margin: 0;
+}
+
+.drawings-panel h4 {
+  font-size: clamp(1.25rem, 3.5vw, 1.6rem);
+}
+
+.drawings-panel :is(h5, h6) {
+  font-size: 1rem;
+}
+
+.drawings-panel :is(h3, a, summary):focus-visible {
+  outline: 3px solid #146e99;
+  outline-offset: 3px;
+}
+
+.drawings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.drawings-form,
+.drawings-card,
+.drawings-list {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+ul.drawings-list {
+  list-style: none;
+  padding: 0;
+}
+
+.drawings-form,
+.drawings-card {
+  border: 1px solid var(--drawings-border);
+  border-radius: 0.5rem;
+  background: var(--drawings-surface);
+  padding: clamp(0.875rem, 3vw, 1.15rem);
+}
+
+.drawings-panel .field {
+  min-width: 0;
+}
+
+.drawings-panel .field input {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font: inherit;
+}
+
+.drawings-search .field {
+  flex: 1 1 13rem;
+}
+
+button.drawings-record {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  gap: 0.25rem;
+  border: 1px solid var(--drawings-border);
+  border-inline-start: 4px solid #146e99;
+  color: inherit;
+  background: #fff;
+}
+
+button.drawings-record:hover:not(:disabled) {
+  background: var(--drawings-surface);
+  border-color: #146e99;
+}
+
+button.drawings-record:disabled {
+  color: #3d535b;
+  background: #e2eaeb;
+}
+
+.drawings-meta {
+  font-size: 0.875rem;
+  color: #475f69;
+}
+
+.drawings-status {
+  border-radius: 1rem;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #754900;
+  background: #fff0c8;
+}
+
+.drawings-status[data-approved="true"] {
+  color: #125447;
+  background: #daf2e7;
+}
+
+.drawings-download {
+  color: #0a586c;
+  font-weight: 700;
+  padding-block: 0.35rem;
+  text-underline-offset: 0.2em;
+}

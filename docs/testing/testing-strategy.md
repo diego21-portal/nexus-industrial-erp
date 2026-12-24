@@ -30,6 +30,16 @@ Probar las reglas puras con pruebas unitarias. Para autorización, transacciones
 
 Ejecutá las pruebas de mantenimiento sobre una base descartable y repetí el flujo anterior de v0.6.0. [Resultados de v0.7.0](v0.7.0.md).
 
+## Extensión v0.8.0 · Planos
+
+| Caso | Requisito | Nivel y acción | Resultado esperado |
+| --- | --- | --- | --- |
+| QA-19 | RF-15 | API y PostgreSQL · Registrar un plano, cargar un PDF, reintentar la carga con los mismos bytes y con otros bytes. Revisar el tamaño, el formato y la aprobación por otro actor. | La revisión solo se guarda una vez por intento válido. Se rechazan reutilizaciones con otros bytes, archivos fuera del límite y autoaprobaciones. |
+| QA-20 | RF-16 | API y navegador · Vincular la revisión 1 aprobada durante la preparación. Aprobar la revisión 2 y cerrar la OT. Consultar su historial y descargar el PDF. | La OT conserva la revisión 1 y sus bytes. El vínculo deja historial por versión. Otra revisión del mismo plano no sustituye la que usó la orden. |
+| QA-21 | RF-17 | API y navegador · Descargar desde catálogo y desde una OT asignada. Intentar descargar por una OT distinta, desde otra empresa o tras perder el acceso de la membresía. | Solo se descargan archivos autorizados. Otra empresa, otra asignación y una sesión sin permiso quedan fuera del alcance. |
+
+[Recorrido reproducible](../development/documents.md) · [Resultados de v0.8.0](v0.8.0.md).
+
 ## Demo de aceptación del MVP
 
 En A, empezar con un material sin stock, un depósito y una orden aprobada por diez unidades. Usar B como control independiente. Leer saldos persistidos tras cada paso y contrastarlos con la interfaz.

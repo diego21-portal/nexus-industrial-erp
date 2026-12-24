@@ -109,7 +109,9 @@ function openReservations(order: WorkDetail) {
   })));
 }
 
-function readInput(action: Action, data: FormData, order: WorkDetail, catalog: WorkCatalog): WorkInput | string {
+type OrderAction = Exclude<Action, 'attach-document'>;
+
+function readInput(action: OrderAction, data: FormData, order: WorkDetail, catalog: WorkCatalog): WorkInput | string {
   const note = field(data, 'note');
   switch (action) {
     case 'evaluate': {
@@ -147,7 +149,7 @@ const noteLabels = {
   return: 'Motivo de la devolución', cancel: 'Motivo de cancelación',
 };
 
-type WorkActionProps = Submission & { action: Action; order: WorkDetail; catalog: WorkCatalog };
+type WorkActionProps = Submission & { action: OrderAction; order: WorkDetail; catalog: WorkCatalog };
 
 export function WorkAction({ action, order, catalog, disabled, send }: WorkActionProps) {
   const [error, setError] = useState('');

@@ -22,6 +22,9 @@ test('transiciones de OT · matriz completa y estados terminales', () => {
     EN_CONTROL: { return: 'EN_EJECUCION', close: 'CERRADA' },
     CERRADA: {}, CANCELADA: {},
   };
+  for (const status of ['SOLICITADA', 'EVALUADA', 'APROBADA', 'PLANIFICADA', 'ASIGNADA']) {
+    expected[status]['attach-document'] = status;
+  }
   for (const status of Object.values(WorkOrderStatus)) {
     for (const action of actions) {
       if (expected[status][action]) assert.equal(nextStatus(status, action), expected[status][action]);
@@ -51,6 +54,10 @@ test('OT · alcance del operario, autorizaciones de cada fase y remanentes', () 
   assert.equal(canAct(operator, 'a', 'start', 'ASIGNADA', 'b'), false);
   assert.equal(canAct(technical, 'a', 'release', 'EN_EJECUCION', 'a'), false);
   assert.equal(canAct(technical, 'a', 'approve', 'EVALUADA', null), false);
+  assert.equal(canAct(technical, 'a', 'attach-document', 'SOLICITADA', null), false);
+  assert.equal(canAct(['DOCUMENTS_READ'], 'a', 'attach-document', 'SOLICITADA', null), false);
+  assert.deepEqual(grants([...technical, 'DOCUMENTS_READ'], 'SOLICITADA'), ['attach-document', 'evaluate']);
+  assert.deepEqual(grants([...technical, 'DOCUMENTS_READ'], 'CERRADA'), []);
 });
 
 test('OT · cantidades exactas, fechas de calendario y normalización de la intención', () => {
@@ -67,6 +74,12 @@ test('OT · cantidades exactas, fechas de calendario y normalización de la inte
     { requestId: 'inválido' }, { expectedVersion: 0 },
   ]) assert.throws(() => command('plan', { ...plan, ...input }), { status: 400 });
   assert.equal(command('evaluate', { ...base, scope: ' revisar ', materialNeeds: 'ninguno' }).scope, 'revisar');
+  const revisionId = randomUUID();
+  assert.deepEqual(command('attach-document', { ...base, revisionId: revisionId.toUpperCase() }), {
+    ...base, action: 'attach-document', revisionId,
+  });
+  assert.throws(() => command('attach-document', { ...base, revisionId: 'ajena' }), { status: 400 });
+  assert.throws(() => command('attach-document', { ...base, revisionId, documentId: revisionId }), { status: 400 });
   assert.throws(() => command('update', base), { status: 400 });
   assert.throws(() => command('cancel', { ...base, reason: ' ' }), { status: 400 });
   assert.throws(() => creation({ title: 'X', requester: 'Y', priority: 'U', requestId }), { status: 400 });

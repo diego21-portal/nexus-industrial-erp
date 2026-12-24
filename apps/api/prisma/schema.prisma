@@ -31,6 +31,9 @@ enum OrganizationPermission {
   WORK_ORDERS_EXECUTE
   MAINTENANCE_READ
   MAINTENANCE_MANAGE
+  DOCUMENTS_READ
+  DOCUMENTS_MANAGE
+  DOCUMENTS_APPROVE
 
   @@map("organization_permission")
 }
@@ -85,6 +88,7 @@ model Organization {
   suppliers   Supplier[]
   workOrders  WorkOrder[]
   assets      Asset[]
+  documents   Document[]
 
   @@map("organizations")
 }
@@ -127,6 +131,8 @@ model Membership {
   purchaseEvents PurchaseOrderEvent[]
   purchaseApprovalLimits PurchaseApprovalLimit[] @relation("PurchaseApprover")
   changedPurchaseApprovalLimits PurchaseApprovalLimit[] @relation("PurchaseApprovalLimitEditor")
+  uploadedDocumentRevisions DocumentRevision[] @relation("DocumentRevisionUploader")
+  approvedDocumentRevisions DocumentRevision[] @relation("DocumentRevisionApprover")
 
   @@id([userId, organizationId])
   @@index([organizationId, revokedAt])
@@ -171,6 +177,8 @@ model AuditEvent {
   targetRoleId      String?  @map("target_role_id") @db.Uuid
   assetId           String?  @map("asset_id") @db.Uuid
   maintenancePlanId String?  @map("maintenance_plan_id") @db.Uuid
+  documentId        String?  @map("document_id") @db.Uuid
+  documentRevisionId String? @map("document_revision_id") @db.Uuid
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user            User?           @relation("AuditActor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -179,6 +187,8 @@ model AuditEvent {
   workOrderEvent  WorkOrderEvent? @relation(fields: [organizationId, workOrderEventId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_work_order_event_fkey")
   asset           Asset?          @relation(fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_asset_fkey")
   maintenancePlan MaintenancePlan? @relation(fields: [organizationId, maintenancePlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_maintenance_plan_fkey")
+  document        Document?        @relation(fields: [organizationId, documentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_document_fkey")
+  documentRevision DocumentRevision? @relation(fields: [organizationId, documentId, documentRevisionId], references: [organizationId, documentId, id], onDelete: Restrict, onUpdate: NoAction, map: "audit_events_document_revision_fkey")
 
   @@unique([organizationId, workOrderEventId], map: "audit_events_work_order_event_key")
   @@index([organizationId, createdAt])
@@ -511,6 +521,7 @@ model WorkOrder {
   maintenancePlan MaintenancePlan? @relation(fields: [organizationId, maintenancePlanId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_orders_maintenance_plan_fkey")
   lines           WorkOrderLine[]
   events          WorkOrderEvent[]
+  documents       WorkOrderDocument[]
 
   @@unique([organizationId, id])
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
@@ -556,9 +567,70 @@ model WorkOrderEvent {
   assignee  Membership?     @relation("WorkOrderEventAssignee", fields: [assigneeId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "work_order_events_assignee_fkey")
   movements StockMovement[]
   audit     AuditEvent?
+  document  WorkOrderDocument?
 
   @@unique([organizationId, id])
+  @@unique([organizationId, orderId, id], map: "work_order_events_order_reference_key")
   @@unique([organizationId, orderId, version], map: "work_order_events_version_key")
   @@unique([organizationId, actorUserId, action, requestId], map: "work_order_events_request_key")
   @@map("work_order_events")
+}
+
+model Document {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  code           String   @db.VarChar(64)
+  name           String   @db.VarChar(120)
+  createdAt      DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  revisions    DocumentRevision[]
+  events       AuditEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@map("documents")
+}
+
+model DocumentRevision {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  documentId       String    @map("document_id") @db.Uuid
+  number           Int
+  content          Bytes
+  byteLength       Int       @map("byte_length")
+  sha256           String    @db.VarChar(64)
+  uploadRequestId  String    @map("upload_request_id") @db.Uuid
+  uploadedByUserId String    @map("uploaded_by_user_id") @db.Uuid
+  approvedByUserId String?   @map("approved_by_user_id") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(3)
+
+  document    Document            @relation(fields: [organizationId, documentId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "document_revisions_document_fkey")
+  uploadedBy  Membership          @relation("DocumentRevisionUploader", fields: [uploadedByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "document_revisions_uploader_fkey")
+  approvedBy  Membership?         @relation("DocumentRevisionApprover", fields: [approvedByUserId, organizationId], references: [userId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "document_revisions_approver_fkey")
+  attachments WorkOrderDocument[]
+  events      AuditEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, documentId, id], map: "document_revisions_scope_key")
+  @@unique([organizationId, documentId, number], map: "document_revisions_number_key")
+  @@unique([organizationId, documentId, uploadedByUserId, uploadRequestId], map: "document_revisions_request_key")
+  @@map("document_revisions")
+}
+
+model WorkOrderDocument {
+  organizationId   String @map("organization_id") @db.Uuid
+  orderId          String @map("order_id") @db.Uuid
+  documentId       String @map("document_id") @db.Uuid
+  revisionId       String @map("revision_id") @db.Uuid
+  workOrderEventId String @map("work_order_event_id") @db.Uuid
+
+  order    WorkOrder        @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_documents_order_fkey")
+  revision DocumentRevision @relation(fields: [organizationId, documentId, revisionId], references: [organizationId, documentId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_documents_revision_fkey")
+  event    WorkOrderEvent   @relation(fields: [organizationId, orderId, workOrderEventId], references: [organizationId, orderId, id], onDelete: Restrict, onUpdate: NoAction, map: "work_order_documents_event_fkey")
+
+  @@id([organizationId, orderId, documentId])
+  @@unique([organizationId, orderId, workOrderEventId], map: "work_order_documents_event_key")
+  @@map("work_order_documents")
 }
