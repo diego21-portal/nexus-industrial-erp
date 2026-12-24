@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { AttachDrawingForm } from './WorkOrderDrawings';
 import { WorkAction } from './WorkOrderForms';
 import { amount, commands, day, outcomes, priorityNames, reference, statusNames, withUnit } from './work-order-labels';
-import type { Action, Status, WorkCatalog, WorkDetail, WorkInput } from './work-orders-api';
+import { attachedPdf, type Action, type Status, type WorkCatalog, type WorkDetail, type WorkInput } from './work-orders-api';
 
 export function StatusLabel({ status }: { status: Status }) {
   return <span className="wo-status" data-status={status}>{statusNames[status]}</span>;
@@ -101,13 +102,14 @@ function guidance(order: WorkDetail) {
 }
 
 type DetailProps = {
+  organizationId: string;
   order: WorkDetail;
   catalog: WorkCatalog;
   disabled: boolean;
   send: (input: WorkInput) => void;
 };
 
-export function WorkOrderDetail({ order, catalog, disabled, send }: DetailProps) {
+export function WorkOrderDetail({ organizationId, order, catalog, disabled, send }: DetailProps) {
   const [chosen, setChosen] = useState<Action>();
   const action = chosen && order.allowedActions.includes(chosen) ? chosen : order.allowedActions[0];
   const hint = guidance(order);
@@ -138,6 +140,19 @@ export function WorkOrderDetail({ order, catalog, disabled, send }: DetailProps)
         </section>
       )}
       <Materials order={order} />
+      {order.documents.length > 0 && (
+        <section aria-labelledby="wo-linked-drawings">
+          <h5 id="wo-linked-drawings">Planos vinculados</h5>
+          <ul className="wo-drawings">
+            {order.documents.map(({ documentId, revisionId, code, name, number }) => (
+              <li key={documentId} className="wo-stock">
+                <strong>{code} · {name}</strong>
+                <a href={attachedPdf(organizationId, order.id, revisionId)}>Descargar PDF · {code} · Revisión {number}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {hint && <p className="wo-hint">{hint}</p>}
       {action && (
         <section aria-label="Acciones de la orden">
@@ -151,7 +166,9 @@ export function WorkOrderDetail({ order, catalog, disabled, send }: DetailProps)
               ))}
             </div>
           )}
-          <WorkAction key={action} action={action} order={order} catalog={catalog} disabled={disabled} send={send} />
+          {action === 'attach-document'
+            ? <AttachDrawingForm organizationId={organizationId} orderId={order.id} disabled={disabled} send={send} />
+            : <WorkAction key={action} action={action} order={order} catalog={catalog} disabled={disabled} send={send} />}
         </section>
       )}
       <History order={order} />

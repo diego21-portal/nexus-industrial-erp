@@ -37,6 +37,16 @@ Quien tiene lectura general y ejecución puede leer todas las OT, pero sigue nec
 
 Los permisos se resuelven en la organización de la ruta. Un perfil que tiene solo lectura de mantenimiento consulta el activo y el plan. Para leer las intervenciones necesita `WORK_ORDERS_READ` o acceso a las OT asignadas mediante `WORK_ORDERS_EXECUTE`. Oficina técnica puede generar con ambos permisos de escritura. Las transiciones posteriores quedan sujetas a los permisos de OT. [Recorrido de mantenimiento](maintenance.md) · [Contrato](../api/maintenance.openapi.yaml).
 
+## Permisos de planos
+
+| Permiso | Acciones |
+| --- | --- |
+| `DOCUMENTS_READ` | Consultar el catálogo de la empresa y descargar revisiones aprobadas. |
+| `DOCUMENTS_MANAGE` | Registrar planos y cargar revisiones. Incluye lectura y acceso a revisiones pendientes. |
+| `DOCUMENTS_APPROVE` | Revisar y aprobar revisiones cargadas por otra persona. Incluye lectura y acceso a revisiones pendientes. |
+
+Vincular un plano a una OT en preparación requiere `WORK_ORDERS_PLAN` y `DOCUMENTS_READ`. Con acceso vigente a la orden, se permite descargar el PDF exacto de la revisión vinculada. Por ejemplo, `WORK_ORDERS_EXECUTE` permite al operario descargar los planos de su OT asignada. La descarga desde la OT no habilita el catálogo general. [Guía de planos](documents.md) · [OpenAPI](../api/documents.openapi.yaml).
+
 ## Probar el cambio entre empresas
 
 1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).

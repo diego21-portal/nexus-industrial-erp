@@ -5,7 +5,7 @@ import { fields, pageNumber, text, uuid } from '../validation/input.js';
 
 export const actions = [
   'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
-  'consume', 'release', 'submit', 'close', 'return', 'cancel',
+  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document',
 ] as const;
 export type Action = (typeof actions)[number];
 
@@ -82,6 +82,10 @@ export function command(name: string, body: unknown) {
     case 'reassign': {
       const { base, data } = input('assigneeId');
       return { ...base, action, assigneeId: uuid(data.assigneeId, 'assigneeId') };
+    }
+    case 'attach-document': {
+      const { base, data } = input('revisionId');
+      return { ...base, action, revisionId: uuid(data.revisionId, 'revisionId') };
     }
     case 'consume':
     case 'release': {

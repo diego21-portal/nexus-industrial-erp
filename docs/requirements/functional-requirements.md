@@ -1,6 +1,6 @@
 # Requisitos funcionales
 
-Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md) · [Resultados de v0.7.0](../testing/v0.7.0.md).
+Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md) · [Resultados de v0.7.0](../testing/v0.7.0.md) · [Resultados de v0.8.0](../testing/v0.8.0.md).
 
 | ID | Entrega | Capacidad y criterio observable | Prueba |
 | --- | --- | --- | --- |
@@ -18,5 +18,8 @@ Cada fila define un criterio de aceptación. La SRS especifica las reglas y la e
 | RF-12 | v0.7.0 | Registrar activos con códigos únicos por empresa y planes con vencimiento e intervalo válidos. Pausar y reanudar conservando el vencimiento. Restringir cada operación al permiso y la empresa vigentes. | QA-16 |
 | RF-13 | v0.7.0 | Generar una OT `SOLICITADA` una vez por plan y vencimiento, incluso ante reintentos y concurrencia. Avanzar el plazo desde la fecha atendida en la misma transacción y revertir toda la operación si falla. | QA-17 |
 | RF-14 | v0.7.0 | Completar una OT preventiva con perfiles distintos. El historial del activo conserva origen, estado y conformidad según el alcance de OT de quien consulta. Otra empresa queda aislada de la intervención. | QA-18 |
+| RF-15 | v0.8.0 | Registrar un código normalizado por plano y empresa. Cargar un PDF de hasta 2 MiB, reintentar la misma carga sin duplicarla y aprobarlo como otra persona autorizada. | QA-19 |
+| RF-16 | v0.8.0 | Vincular a la OT una revisión aprobada antes de ejecutarla. Conservar esa revisión al cerrar la orden y aprobar una revisión posterior del mismo plano. | QA-20 |
+| RF-17 | v0.8.0 | Autorizar cada descarga por permiso en el catálogo o alcance de OT. Impedir la descarga a otra empresa o si se perdió la autorización. | QA-21 |
 
 RF-06 se verifica en el servicio interno de Inventario y en la integración de OT. La ruta de reserva requiere una OT asignada de la organización autorizada.

@@ -15,7 +15,7 @@ export const commands: Record<Action | 'create', string> = {
   create: 'Crear orden', evaluate: 'Evaluar trabajo', approve: 'Aprobar trabajo', plan: 'Guardar plan',
   assign: 'Asignar trabajo', reassign: 'Reasignar trabajo', reserve: 'Reservar materiales', start: 'Iniciar trabajo',
   consume: 'Registrar consumo', release: 'Liberar sobrante', submit: 'Enviar a control',
-  return: 'Devolver a ejecución', close: 'Cerrar orden', cancel: 'Cancelar orden',
+  return: 'Devolver a ejecución', close: 'Cerrar orden', cancel: 'Cancelar orden', 'attach-document': 'Adjuntar plano',
 };
 
 export const outcomes: Record<Action | 'create', string> = {
@@ -23,6 +23,7 @@ export const outcomes: Record<Action | 'create', string> = {
   assign: 'Trabajo asignado', reassign: 'Responsable cambiado', reserve: 'Materiales reservados',
   start: 'Trabajo iniciado', consume: 'Consumo registrado', release: 'Material liberado',
   submit: 'Resultado enviado a control', return: 'Devuelta a ejecución', close: 'Cierre conforme', cancel: 'Orden cancelada',
+  'attach-document': 'Plano adjuntado',
 };
 
 const messages: Record<string, string> = {
@@ -35,6 +36,9 @@ const messages: Record<string, string> = {
   OPEN_RESERVATIONS: 'Devolvé la orden a ejecución para consumir o liberar los sobrantes.',
   EXCESS_QUANTITY: 'La cantidad supera el saldo de esa reserva.',
   MISSING_RESERVATIONS: 'Todavía faltan materiales por reservar.',
+  DOCUMENT_NOT_APPROVED: 'Elegí una revisión aprobada de ese plano.',
+  DOCUMENT_ALREADY_ATTACHED: 'La orden ya tiene una revisión de ese plano.',
+  DOCUMENT_LIMIT: 'La orden admite hasta veinte planos.',
   ACTIVE_OPERATOR: 'El operario asignado conserva su acceso.',
   OPERATOR_UNAVAILABLE: 'El operario ya no tiene permiso. Elegí a otra persona.',
 };

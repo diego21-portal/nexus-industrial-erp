@@ -286,3 +286,36 @@ button.wo-order:hover:not(:disabled) {
     flex: auto;
   }
 }
+
+.wo-drawing-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .65rem;
+  margin-block: .75rem;
+}
+
+.wo-drawing-search .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.wo-drawings {
+  list-style: none;
+  padding: 0;
+}
+
+.wo-drawings li {
+  display: grid;
+  gap: .4rem;
+  overflow-wrap: anywhere;
+}
+
+.wo-drawings a {
+  width: fit-content;
+  max-width: 100%;
+  color: #125355;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}

@@ -1,6 +1,6 @@
 # Roadmap · De la primera instalación a v1.0.0
 
-**Estado del proyecto.** El MVP de compras, inventario y órdenes de trabajo está integrado en `main` hasta **v0.6.0**. **v0.7.0** incorpora mantenimiento preventivo y el historial del activo. La historia continúa con documentos, planificación y análisis. [Demo del MVP](demo/README.md) · [Guía de mantenimiento](development/maintenance.md) · [Evidencia de v0.7.0](testing/v0.7.0.md).
+**Estado del proyecto.** Compras, inventario, OT y mantenimiento preventivo están integrados en `main` hasta **v0.7.0**. La candidata **v0.8.0** vincula revisiones aprobadas de planos a las OT. La historia continúa con planificación, avisos y análisis. [Demo del MVP](demo/README.md) · [Guía de planos](development/documents.md) · [Evidencia de v0.8.0](testing/v0.8.0.md).
 
 ## Cómo acelerar sin perder el control del stock
 

@@ -61,7 +61,7 @@ BEGIN
         GROUP BY w.id
         HAVING count(e.id) <> w.version OR max(e.version) <> w.version
            OR count(a.id) <> w.version OR bool_or(e.version = w.version AND e.to_status <> w.status)
-           OR bool_or(a.user_id <> e.actor_user_id OR a.kind <> 'WORK_ORDER_' || upper(e.action))
+           OR bool_or(a.user_id <> e.actor_user_id OR a.kind <> 'WORK_ORDER_' || upper(replace(e.action, '-', '_')))
     ) THEN
         RAISE EXCEPTION 'Hay diferencias entre la orden, el historial y la auditoría.';
     END IF;

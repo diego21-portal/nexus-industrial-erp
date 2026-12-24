@@ -19,6 +19,10 @@ const routes: Record<Action, Route> = {
   submit: { EN_EJECUCION: 'EN_CONTROL' },
   return: { EN_CONTROL: 'EN_EJECUCION' },
   close: { EN_CONTROL: 'CERRADA' },
+  'attach-document': {
+    SOLICITADA: 'SOLICITADA', EVALUADA: 'EVALUADA', APROBADA: 'APROBADA',
+    PLANIFICADA: 'PLANIFICADA', ASIGNADA: 'ASIGNADA',
+  },
   cancel: {
     SOLICITADA: 'CANCELADA', EVALUADA: 'CANCELADA', APROBADA: 'CANCELADA',
     PLANIFICADA: 'CANCELADA', ASIGNADA: 'CANCELADA',
@@ -39,6 +43,10 @@ export function visibleOrders(permissions: Grants, userId: string) {
   throw new ForbiddenException();
 }
 
+export function canAttachDocuments(permissions: Grants) {
+  return permissions.includes('WORK_ORDERS_PLAN') && permissions.includes('DOCUMENTS_READ');
+}
+
 export function canAct(
   permissions: Grants, userId: string, action: Action | 'create', source: State | null, assigneeId: string | null,
 ) {
@@ -49,6 +57,8 @@ export function canAct(
     case 'assign':
     case 'reserve':
       return permissions.includes('WORK_ORDERS_PLAN');
+    case 'attach-document':
+      return canAttachDocuments(permissions);
     case 'release':
       if (source === 'ASIGNADA') return permissions.includes('WORK_ORDERS_PLAN');
       // fall through

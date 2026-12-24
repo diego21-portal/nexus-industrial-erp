@@ -100,10 +100,12 @@ NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:inventory
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:purchases
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:work-orders
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:maintenance
+NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:documents
 NEXUS_IDENTITY_TEST_DB=disposable pnpm --filter @nexus/api test:rls
 
 pnpm exec playwright install --only-shell chromium
 NEXUS_IDENTITY_TEST_DB=disposable pnpm test:e2e
 query_as nexus_migrator NEXUS_DB_MIGRATOR_PASSWORD < infrastructure/docker/verify-recovery.sql > /dev/null
 query_as nexus_migrator NEXUS_DB_MIGRATOR_PASSWORD < infrastructure/docker/verify-maintenance.sql > /dev/null
-echo "PostgreSQL inventory, maintenance origin, work order history and audit reconciled"
+query_as nexus_migrator NEXUS_DB_MIGRATOR_PASSWORD < infrastructure/docker/verify-documents.sql > /dev/null
+echo "PostgreSQL stock, maintenance, document revisions and work order audit reconciled"

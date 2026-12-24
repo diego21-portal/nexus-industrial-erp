@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Nexus Industrial ERP · Órdenes de trabajo
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Contrato de órdenes de trabajo. Desde v0.7.0, el detalle incluye
-    el origen preventivo cuando la OT proviene de un plan de mantenimiento.
+    el origen preventivo cuando la OT proviene de un plan de mantenimiento. Desde v0.8.0
+    también devuelve las revisiones de planos vinculadas a esa orden.
     La organización de la ruta determina el alcance. Cada solicitud comprueba la sesión, la membresía
     vigente y el permiso de la operación. El permiso WORK_ORDERS_READ permite
     consultar todas las órdenes de la empresa. WORK_ORDERS_EXECUTE por sí
@@ -119,7 +120,8 @@ paths:
       summary: Consultar el detalle de una orden
       description: |
         Incluye las acciones habilitadas para el actor en ese momento, las líneas del plan
-        y el historial ordenado por versión. Una orden fuera del alcance responde 404.
+        y el historial ordenado por versión. Las revisiones vinculadas identifican el PDF concreto.
+        Una orden fuera del alcance responde 404.
       responses:
         '200':
           description: Consultar el detalle de una orden.
@@ -545,6 +547,94 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Failure' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/documents/options:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: listWorkOrderDocumentOptions
+      tags: [Órdenes de trabajo]
+      summary: Listar revisiones de planos que pueden vincularse
+      description: |
+        Requiere WORK_ORDERS_PLAN y DOCUMENTS_READ. Incluye revisiones aprobadas de planos
+        todavía sin vincular a esta OT. Ordena por código ascendente y número de revisión descendente.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - name: search
+          in: query
+          description: Texto literal en el código o nombre del plano.
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '200':
+          description: Página de revisiones elegibles.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentOptions' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/attach-document:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: attachWorkOrderDocument
+      tags: [Órdenes de trabajo]
+      summary: Vincular la revisión aprobada de un plano a la OT
+      description: |
+        Requiere WORK_ORDERS_PLAN y DOCUMENTS_READ. Una OT admite hasta 20 planos y una sola revisión por plano.
+        La vinculación es permanente y el estado se conserva. Se admite desde SOLICITADA hasta ASIGNADA.
+        La confirmación actualiza la versión de la OT y registra el evento junto con el vínculo a la revisión.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttachDocumentInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/documents/{revisionId}/file:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+      - name: revisionId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    get:
+      operationId: downloadWorkOrderDocument
+      tags: [Órdenes de trabajo]
+      summary: Descargar el plano de una OT visible
+      description: |
+        Revalida el acceso a la OT y la vinculación con la revisión solicitada.
+        WORK_ORDERS_READ da acceso a las OT de la empresa. WORK_ORDERS_EXECUTE da acceso a
+        las OT asignadas al actor. La descarga por esta vía no requiere acceso al catálogo.
+      responses:
+        '200': { $ref: './documents.openapi.yaml#/components/responses/Pdf' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
 components:
   securitySchemes:
     session:
@@ -652,6 +742,9 @@ components:
         | OPEN_RESERVATIONS | Quedan remanentes al intentar cerrar. |
         | ACTIVE_OPERATOR | La persona asignada conserva el acceso de ejecución. |
         | OPERATOR_UNAVAILABLE | La persona propuesta carece de permiso de ejecución. |
+        | DOCUMENT_ALREADY_ATTACHED | La OT ya conserva una revisión de ese plano. |
+        | DOCUMENT_NOT_APPROVED | La revisión todavía está pendiente de aprobación. |
+        | DOCUMENT_LIMIT | La orden alcanzó el máximo de 20 planos. |
         | CONFLICT | Otro conflicto de la operación. |
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
@@ -712,7 +805,7 @@ components:
       examples: ['0.000', '7.000']
     Action:
       type: string
-      enum: [evaluate, approve, plan, assign, reassign, reserve, start, consume, release, submit, return, close, cancel]
+      enum: [evaluate, approve, plan, assign, reassign, reserve, start, consume, release, submit, return, close, cancel, attach-document]
     CreateInput:
       type: object
       additionalProperties: false
@@ -734,6 +827,18 @@ components:
       properties:
         requestId: { $ref: '#/components/schemas/Id' }
         expectedVersion: { $ref: '#/components/schemas/Version' }
+    AttachDocumentInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, revisionId]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        revisionId: { $ref: '#/components/schemas/Id' }
+      examples:
+        - requestId: 9ad0b9d7-c744-4d5f-b03f-e87f7ed9bd72
+          expectedVersion: 4
+          revisionId: 59f65416-344d-4b8d-96bb-3b530d896e0a
     EvaluateInput:
       type: object
       additionalProperties: false
@@ -868,13 +973,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/OrderSummary'
         - type: object
-          required: [scope, materialNeeds, maintenance, assigneeActive, allowedActions, lines, events]
+          required: [scope, materialNeeds, maintenance, documents, assigneeActive, allowedActions, lines, events]
           properties:
             maintenance:
               description: Origen preventivo de la OT. Es null para las órdenes manuales, incluidas las de versiones anteriores.
               anyOf:
                 - $ref: '#/components/schemas/MaintenanceOrigin'
                 - type: 'null'
+            documents:
+              type: array
+              maxItems: 20
+              description: Revisiones fijas vinculadas a la OT. Las órdenes sin planos tienen un arreglo vacío.
+              items: { $ref: '#/components/schemas/OrderDocument' }
             scope: { type: [string, 'null'] }
             materialNeeds: { type: [string, 'null'] }
             assigneeActive:
@@ -889,6 +999,27 @@ components:
             events:
               type: array
               items: { $ref: '#/components/schemas/Event' }
+    OrderDocument:
+      type: object
+      additionalProperties: false
+      required: [documentId, revisionId, code, name, number]
+      properties:
+        documentId: { $ref: '#/components/schemas/Id' }
+        revisionId: { $ref: '#/components/schemas/Id' }
+        code: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        number: { type: integer, minimum: 1 }
+    DocumentOptions:
+      type: object
+      additionalProperties: false
+      required: [page, hasMore, documents]
+      properties:
+        page: { type: integer, minimum: 1, maximum: 999999 }
+        hasMore: { type: boolean }
+        documents:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/OrderDocument' }
     MaintenanceOrigin:
       type: object
       required: [planId, planTitle, assetId, assetCode, assetName, dueDate, instructions]
@@ -981,7 +1112,7 @@ components:
         assigneeName: { type: [string, 'null'] }
         note:
           type: [string, 'null']
-          description: Resultado, motivo o conformidad cuando corresponde a la acción.
+          description: Resultado, motivo, conformidad o identificación de la revisión cuando la acción lo requiere.
         fromStatus:
           anyOf:
             - $ref: '#/components/schemas/Status'

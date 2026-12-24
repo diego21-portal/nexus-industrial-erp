@@ -70,7 +70,9 @@ function roleDefinition(body: unknown) {
         && ['PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE'].some((write) => requested.includes(write)))
       || (permission === 'WORK_ORDERS_READ'
         && (requested.includes('WORK_ORDERS_PLAN') || requested.includes('WORK_ORDERS_SUPERVISE')))
-      || (permission === 'MAINTENANCE_READ' && requested.includes('MAINTENANCE_MANAGE')),
+      || (permission === 'MAINTENANCE_READ' && requested.includes('MAINTENANCE_MANAGE'))
+      || (permission === 'DOCUMENTS_READ'
+        && (requested.includes('DOCUMENTS_MANAGE') || requested.includes('DOCUMENTS_APPROVE'))),
   );
   return { name, permissions };
 }

@@ -5,6 +5,7 @@ export const organizationPermissions = [
   'PURCHASES_READ', 'PURCHASES_MANAGE', 'PURCHASES_APPROVE', 'PURCHASES_RECEIVE',
   'WORK_ORDERS_READ', 'WORK_ORDERS_PLAN', 'WORK_ORDERS_SUPERVISE', 'WORK_ORDERS_EXECUTE',
   'MAINTENANCE_READ', 'MAINTENANCE_MANAGE',
+  'DOCUMENTS_READ', 'DOCUMENTS_MANAGE', 'DOCUMENTS_APPROVE',
 ] as const satisfies readonly OrganizationPermission[];
 
 export function effectiveOrganizationPermissions({ role, customRole }: {

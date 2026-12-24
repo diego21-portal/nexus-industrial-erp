@@ -7,7 +7,7 @@ export const states = [
 ] as const;
 export const actions = [
   'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
-  'consume', 'release', 'submit', 'close', 'return', 'cancel',
+  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document',
 ] as const;
 export const priorities = ['BAJA', 'MEDIA', 'ALTA', 'URGENTE'] as const;
 export type Status = (typeof states)[number];
@@ -22,6 +22,7 @@ export type WorkInput =
   | { action: 'assign' | 'reassign'; assigneeId: string }
   | { action: 'consume' | 'release'; reservationId: string; quantity: string }
   | { action: 'return' | 'cancel'; reason: string }
+  | { action: 'attach-document'; revisionId: string }
   | { action: 'submit'; result: string }
   | { action: 'close'; conformity: string }
   | { action: 'approve' | 'reserve' | 'start' };
@@ -114,9 +115,23 @@ function maintenanceOrigin(value: unknown) {
   };
 }
 
+function drawing(value: unknown) {
+  const data = record(value);
+  return {
+    documentId: nonemptyText(data.documentId), revisionId: nonemptyText(data.revisionId),
+    code: nonemptyText(data.code), name: nonemptyText(data.name), number: integer(data.number),
+  };
+}
+
+function drawingOptions(value: unknown) {
+  const data = record(value);
+  return { page: integer(data.page), hasMore: flag(data.hasMore), documents: list(data.documents, drawing) };
+}
+
 function detail(value: unknown) {
   const data = record(value);
   return {
+    documents: data.documents === undefined ? [] : list(data.documents, drawing),
     ...summary(data), maintenance: maintenanceOrigin(data.maintenance), scope: nullable(data.scope), materialNeeds: nullable(data.materialNeeds),
     assigneeActive: flag(data.assigneeActive), lines: list(data.lines, line), events: list(data.events, history),
     allowedActions: list(data.allowedActions, (item) => choice(actions, item)),
@@ -126,6 +141,7 @@ function detail(value: unknown) {
 export type WorkList = ReturnType<typeof overview>;
 export type WorkDetail = ReturnType<typeof detail>;
 export type WorkCatalog = ReturnType<typeof catalog>;
+export type DrawingOptions = ReturnType<typeof drawingOptions>;
 
 export type Intent = {
   input: WorkInput;
@@ -134,6 +150,10 @@ export type Intent = {
 };
 
 const root = (organizationId: string) => '/api/organizations/' + encodeURIComponent(organizationId) + '/work-orders';
+
+export function attachedPdf(organizationId: string, orderId: string, revisionId: string) {
+  return root(organizationId) + '/' + encodeURIComponent(orderId) + '/documents/' + encodeURIComponent(revisionId) + '/file';
+}
 
 export function createWorkOrdersApi(fetchRequest: typeof fetch = fetch) {
   const { request, change } = createApiRequest(fetchRequest);
@@ -153,6 +173,12 @@ export function createWorkOrdersApi(fetchRequest: typeof fetch = fetch) {
         if (order.id !== orderId || order.events.at(-1)?.version !== order.version) malformed();
         return order;
       }, { signal });
+    },
+    documentOptions(organizationId: string, orderId: string, filters: { page: number; search: string }, signal: AbortSignal) {
+      const params = new URLSearchParams({ page: String(filters.page) });
+      if (filters.search) params.set('search', filters.search);
+      return request(root(organizationId) + '/' + encodeURIComponent(orderId) + '/documents/options?' + params,
+        drawingOptions, { signal });
     },
     send(organizationId: string, intent: Intent, csrfToken: string, signal: AbortSignal) {
       const { requestId, input, target } = intent;

@@ -1,6 +1,6 @@
 # SRS · Comportamiento del MVP
 
-Especificación del MVP y la extensión de mantenimiento preventivo v0.7.0. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](../api/maintenance.openapi.yaml).
+Especificación del MVP y las extensiones de mantenimiento preventivo y planos. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](../api/maintenance.openapi.yaml) · [OpenAPI de planos](../api/documents.openapi.yaml).
 
 ## 1. Identidad y autorización
 
@@ -19,7 +19,7 @@ Los perfiles de demo agrupan permisos que concede una membresía. Administrar mi
 
 La ausencia de permiso deniega la acción. Los datos de otra organización se excluyen de búsquedas, totales, historial y documentos individuales. Las sesiones y los límites de confianza se detallan en [Seguridad](../security/security-strategy.md).
 
-El propietario administra los roles y puede delegar permisos de miembros, inventario, compras, OT y mantenimiento. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
+El propietario administra los roles y puede delegar permisos de miembros, inventario, compras, OT, mantenimiento y planos. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
 
 ## 2. Materiales y cantidades
 
@@ -60,7 +60,7 @@ La reserva, el consumo y la liberación se registran por material y depósito. R
 | `EN_CONTROL` | `CERRADA` | Supervisión registra conformidad y verifica cero reservas abiertas. |
 | Cualquier estado anterior al primer inicio | `CANCELADA` | Supervisión indica el motivo. Liberar todas las reservas en el mismo commit. |
 
-No se aceptan transiciones distintas a las listadas. `CERRADA` y `CANCELADA` son terminales. Para resolver un remanente detectado en control, devolver a ejecución.
+Las transiciones de estado se limitan a las listadas. `CERRADA` y `CANCELADA` son terminales. Para resolver un remanente detectado en control, devolver a ejecución. Vincular una revisión aprobada aumenta la versión y conserva el estado de la orden. [Reglas de vinculación](#7-planos-y-revisiones).
 
 Si el operario pierde acceso con la OT asignada o en ejecución, supervisión puede reasignarla sin cambiar su estado. Verificar la versión de la OT y la membresía y permisos del sustituto. Incrementar la versión y registrar el cambio de responsable, conservando consumos y reservas. El operario anterior deja de poder ejecutar la OT. La lectura general requiere un permiso independiente.
 
@@ -98,3 +98,12 @@ Un activo tiene código, nombre y ubicación dentro de una organización. El có
 - La OT preventiva sigue la misma máquina de estados que una OT manual. Desde el activo pueden consultarse las intervenciones visibles, su estado actual y la conformidad cuando exista. Se conserva el origen aunque cambie el estado del plan.
 
 La generación se ofrece bajo demanda. Las alertas y los trabajos programados se contemplan en la fase posterior. [ADR de recurrencia](../adr/0007-preventive-maintenance.md) · [Escenario de aceptación](../development/maintenance.md).
+
+## 7. Planos y revisiones
+
+- Cada plano lleva código normalizado y nombre en su empresa. El código admite hasta 64 caracteres y el nombre hasta 120. Un código puede repetirse en otras empresas.
+- Cada revisión registra número, archivo PDF, tamaño, huella SHA-256, autor y fecha. Se acepta un PDF de hasta 2 MiB. La entidad de revisión guarda sus bytes en PostgreSQL y los listados devuelven metadatos.
+- `DOCUMENTS_MANAGE` permite cargar revisiones y `DOCUMENTS_APPROVE` permite aprobarlas. Ambos incluyen `DOCUMENTS_READ`. La aprobación identifica a una persona distinta del autor. Después de confirmar una carga, el mismo `requestId` y contenido recuperan esa revisión con permiso vigente. La misma clave con otros bytes devuelve un conflicto.
+- `WORK_ORDERS_PLAN` y `DOCUMENTS_READ` en conjunto permiten vincular una revisión aprobada a la OT en preparación, desde `SOLICITADA` hasta `ASIGNADA`. Cada OT puede conservar hasta 20 planos y una revisión por plano. La transacción suma una versión, guarda el evento y conserva el vínculo exacto. Las revisiones nuevas permanecen disponibles para otras OT.
+- La descarga del catálogo requiere acceso al documento. Para una revisión pendiente se necesita permiso de gestión o aprobación. La descarga desde una orden visible se acota a la revisión vinculada. El operario dispone de los planos de la OT asignada con su permiso de ejecución vigente.
+- Las descargas se sirven con nombre controlado por el servidor como adjuntos privados. El sistema revalida el acceso a cada solicitud. Las URLs y los bytes de trabajo quedan acotados a la sesión y empresa autorizadas. [Guía](../development/documents.md) · [ADR de revisiones](../adr/0008-drawing-revisions.md).
