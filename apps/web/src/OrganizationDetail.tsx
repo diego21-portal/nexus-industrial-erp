@@ -10,6 +10,7 @@ import { OrganizationPurchases } from './OrganizationPurchases';
 import { OrganizationRoles } from './OrganizationRoles';
 import { OrganizationMaintenance } from './OrganizationMaintenance';
 import { OrganizationDocuments } from './OrganizationDocuments';
+import { OrganizationProduction } from './OrganizationProduction';
 
 type Scope = { kind: 'loading' } | { kind: 'ready'; data: OrganizationAccess } | { kind: 'failed'; error: string };
 type Feedback = { kind: 'notice' | 'error'; message: string };
@@ -240,6 +241,21 @@ export function OrganizationDetail({
               onOrderChange={() => setMaintenanceRevision((revision) => revision + 1)}
             />
           )}
+          {data.organization.permissions.includes('PRODUCTION_READ') &&
+            data.organization.permissions.includes('WORK_ORDERS_READ') && (
+              <OrganizationProduction
+                key={'production/' + organizationId + '/' + data.organization.permissions.join('/')}
+                organizationId={organizationId}
+                csrfToken={csrfToken}
+                revision={maintenanceRevision}
+                busy={busy}
+                startAction={startAccessAction}
+                finishAction={finishAccessAction}
+                onSessionExpired={onSessionExpired}
+                onAccessChange={refreshPermissions}
+                onOpenOrder={(id) => setOpenWorkOrder((current) => ({ id, sequence: (current?.sequence ?? 0) + 1 }))}
+              />
+            )}
           {data.organization.permissions.includes('DOCUMENTS_READ') && (
             <OrganizationDocuments
               key={'documents/' + organizationId + '/' + data.organization.permissions.join('/')}

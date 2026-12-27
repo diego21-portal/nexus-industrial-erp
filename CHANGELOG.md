@@ -1,6 +1,15 @@
 # Historial de cambios
 
-## v0.8.0 · Candidata
+## v0.9.0 · Candidata
+
+### Planificación de producción
+
+- Agenda de máquinas por empresa con filtros de equipo y fechas UTC. La oficina técnica puede reservar, reprogramar o liberar la franja de una OT planificada o asignada.
+- Franjas de hasta siete días y precedencia entre órdenes. Se admiten franjas contiguas en la misma máquina. La API rechaza solapamientos, dependencias cíclicas y dependencias con horarios incompatibles.
+- Protección de cambios concurrentes con un bloqueo transaccional por empresa. Cada modificación confirmada de agenda conserva el evento y la versión de la OT. Los reintentos con la misma clave y los mismos datos recuperan el resultado previo.
+- Migraciones aditivas desde v0.8.0, permisos delegables y recorrido para reproducir los rechazos en navegador y PostgreSQL. [Guía](docs/development/production.md) · [OpenAPI](docs/api/production.openapi.yaml) · [Evidencia](docs/testing/v0.9.0.md).
+
+## v0.8.0
 
 ### Planos y revisiones
 

@@ -3,10 +3,11 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { DatabaseService } from '../database/database.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { InventoryService } from '../inventory/inventory.service.js';
+import { applyProductionCommand, lockProduction, releaseProductionBooking } from '../production/production-write.js';
 import { activePermissions } from '../organizations/membership-access.js';
 import { createWorkOrder, workOrderReceipt } from './work-order-create.js';
 import { attachedFile, documentOptions, prepareAttachment } from './work-order-documents.js';
-import { command, creation, type Command, type Creation } from './work-order-input.js';
+import { command, creation, isProductionAction, type Command, type Creation } from './work-order-input.js';
 import { catalog, getDetail, listOrders, type Access } from './work-order-queries.js';
 import { canAct, conflict, visibleOrders } from './work-order-rules.js';
 import { applyMaterials, changeOrder, lockOrder } from './work-order-write.js';
@@ -72,6 +73,9 @@ export class WorkOrdersService {
     // Serialize the logical key even for creation and conflicting targets. The unique
     // index is authoritative. A hash collision would only make two commands wait.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify(key)}, 0))`;
+    // Calendar edits (including cancellation) always take the organization lock
+    // before any order row. Other work order commands use only the order lock.
+    if (isProductionAction(action) || action === 'cancel') await lockProduction(tx, organizationId);
     const work = intent.orderId === null
       ? { ...intent, current: null }
       : { ...intent, current: await lockOrder(tx, access, intent.orderId) };
@@ -96,11 +100,24 @@ export class WorkOrdersService {
     const attachment = work.input.action === 'attach-document'
       ? await prepareAttachment(tx, organizationId, updated.id, work.input.revisionId)
       : null;
+    const input = work.input;
+    let productionNote: string | undefined;
+    switch (input.action) {
+      case 'schedule':
+      case 'unschedule':
+      case 'add-dependency':
+      case 'remove-dependency':
+        productionNote = await applyProductionCommand(tx, work.current, input);
+        break;
+      case 'cancel':
+        await releaseProductionBooking(tx, organizationId, updated.id);
+        break;
+    }
     const event = await tx.workOrderEvent.create({
       data: {
         ...key, orderId: updated.id, version: updated.version, payloadHash, fromStatus: work.current.status,
         toStatus: updated.status, assigneeId: updated.assigneeId,
-        note: attachment?.note ?? ('note' in work.input ? work.input.note : null),
+        note: productionNote ?? attachment?.note ?? ('note' in work.input ? work.input.note : null),
       },
     });
     await applyMaterials(tx, this.inventory, actorUserId, work.current, event.id, work.input);

@@ -34,6 +34,8 @@ enum OrganizationPermission {
   DOCUMENTS_READ
   DOCUMENTS_MANAGE
   DOCUMENTS_APPROVE
+  PRODUCTION_READ
+  PRODUCTION_MANAGE
 
   @@map("organization_permission")
 }
@@ -470,6 +472,7 @@ model Asset {
   organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   plans        MaintenancePlan[]
   events       AuditEvent[]
+  productionBookings ProductionBooking[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, code])
@@ -522,6 +525,9 @@ model WorkOrder {
   lines           WorkOrderLine[]
   events          WorkOrderEvent[]
   documents       WorkOrderDocument[]
+  productionBooking ProductionBooking?
+  productionDependencies ProductionDependency[] @relation("ProductionDependencyOrder")
+  productionDependents ProductionDependency[] @relation("ProductionDependencyPredecessor")
 
   @@unique([organizationId, id])
   @@index([organizationId, createdAt(sort: Desc), id(sort: Desc)])
@@ -633,4 +639,34 @@ model WorkOrderDocument {
   @@id([organizationId, orderId, documentId])
   @@unique([organizationId, orderId, workOrderEventId], map: "work_order_documents_event_key")
   @@map("work_order_documents")
+}
+
+model ProductionBooking {
+  organizationId String    @map("organization_id") @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  assetId        String    @map("asset_id") @db.Uuid
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime  @map("ends_at") @db.Timestamptz(3)
+  releasedAt     DateTime? @map("released_at") @db.Timestamptz(3)
+
+  order WorkOrder @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "production_bookings_order_fkey")
+  asset Asset     @relation(fields: [organizationId, assetId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "production_bookings_asset_fkey")
+
+  @@id([organizationId, orderId])
+  @@index([organizationId, assetId, startsAt], map: "production_bookings_asset_start_idx")
+  @@index([organizationId, startsAt, orderId], map: "production_bookings_start_idx")
+  @@map("production_bookings")
+}
+
+model ProductionDependency {
+  organizationId String @map("organization_id") @db.Uuid
+  orderId        String @map("order_id") @db.Uuid
+  predecessorId  String @map("predecessor_id") @db.Uuid
+
+  order       WorkOrder @relation("ProductionDependencyOrder", fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "production_dependencies_order_fkey")
+  predecessor WorkOrder @relation("ProductionDependencyPredecessor", fields: [organizationId, predecessorId], references: [organizationId, id], onDelete: Restrict, onUpdate: NoAction, map: "production_dependencies_predecessor_fkey")
+
+  @@id([organizationId, orderId, predecessorId])
+  @@index([organizationId, predecessorId, orderId], map: "production_dependencies_predecessor_idx")
+  @@map("production_dependencies")
 }

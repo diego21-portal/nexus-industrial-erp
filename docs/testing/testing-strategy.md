@@ -40,6 +40,16 @@ Ejecutá las pruebas de mantenimiento sobre una base descartable y repetí el fl
 
 [Recorrido reproducible](../development/documents.md) · [Resultados de v0.8.0](v0.8.0.md).
 
+## Extensión v0.9.0 · Producción
+
+| Caso | Requisito | Nivel y acción | Resultado esperado |
+| --- | --- | --- | --- |
+| QA-22 | RF-18 | API, PostgreSQL y navegador · Consultar agenda UTC por empresa. Cambiar de organización, consultar con otro perfil e intentar editar con solo lectura. | Las consultas respetan la empresa y el rango. Hace falta permiso de escritura para cambiar una franja o dependencia. Las referencias ajenas quedan fuera del alcance. |
+| QA-23 | RF-19 | API, PostgreSQL y navegador · Disputar el mismo activo y horario con dos conexiones. Reservar otra OT en el extremo final de una franja. Forzar un solapamiento al reprogramar. Liberar y cancelar. | Solo una solicitud concurrente gana la franja disputada. La franja contigua se confirma. Un rechazo o rollback conserva la franja, la versión y el historial anteriores. Liberar o cancelar devuelve disponibilidad. |
+| QA-24 | RF-20 | API, PostgreSQL y navegador · Armar una cadena, intentar cerrar un ciclo y competir con relaciones recíprocas. Intentar reprogramar en contra de la precedencia y repetir un cambio confirmado. | El grafo queda acíclico, el cambio incompatible devuelve conflicto y el reintento autorizado recupera el recibo sin otra entrada de historial. |
+
+[Recorrido reproducible](../development/production.md) · [Resultados de v0.9.0](v0.9.0.md).
+
 ## Demo de aceptación del MVP
 
 En A, empezar con un material sin stock, un depósito y una orden aprobada por diez unidades. Usar B como control independiente. Leer saldos persistidos tras cada paso y contrastarlos con la interfaz.

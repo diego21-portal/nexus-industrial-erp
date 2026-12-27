@@ -72,7 +72,8 @@ function roleDefinition(body: unknown) {
         && (requested.includes('WORK_ORDERS_PLAN') || requested.includes('WORK_ORDERS_SUPERVISE')))
       || (permission === 'MAINTENANCE_READ' && requested.includes('MAINTENANCE_MANAGE'))
       || (permission === 'DOCUMENTS_READ'
-        && (requested.includes('DOCUMENTS_MANAGE') || requested.includes('DOCUMENTS_APPROVE'))),
+        && (requested.includes('DOCUMENTS_MANAGE') || requested.includes('DOCUMENTS_APPROVE')))
+      || (permission === 'PRODUCTION_READ' && requested.includes('PRODUCTION_MANAGE')),
   );
   return { name, permissions };
 }

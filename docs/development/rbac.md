@@ -47,6 +47,15 @@ Los permisos se resuelven en la organización de la ruta. Un perfil que tiene so
 
 Vincular un plano a una OT en preparación requiere `WORK_ORDERS_PLAN` y `DOCUMENTS_READ`. Con acceso vigente a la orden, se permite descargar el PDF exacto de la revisión vinculada. Por ejemplo, `WORK_ORDERS_EXECUTE` permite al operario descargar los planos de su OT asignada. La descarga desde la OT no habilita el catálogo general. [Guía de planos](documents.md) · [OpenAPI](../api/documents.openapi.yaml).
 
+## Permisos de producción
+
+| Permiso | Acciones |
+| --- | --- |
+| `PRODUCTION_READ` | Consultar la agenda, las máquinas y la planificación de la empresa con `WORK_ORDERS_READ`. |
+| `PRODUCTION_MANAGE` | Incluye lectura de producción. Con `WORK_ORDERS_PLAN`, permite reservar, reprogramar, liberar y cambiar dependencias de OT planificadas o asignadas. |
+
+Otorgá los permisos de producción y de OT dentro de la misma empresa. Los permisos de la sesión se revalidan en cada cambio, incluso al recuperar el resultado de un comando previo. [Agenda de producción](production.md) · [OpenAPI](../api/production.openapi.yaml).
+
 ## Probar el cambio entre empresas
 
 1. Levantá el entorno, ejecutá `pnpm db:migrate` y creá cuentas sintéticas siguiendo la [guía de identidad](identity.md).

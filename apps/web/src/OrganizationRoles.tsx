@@ -21,6 +21,8 @@ const permissionNames: Record<OrganizationPermission, string> = {
   DOCUMENTS_READ: 'Ver planos y descargar revisiones aprobadas',
   DOCUMENTS_MANAGE: 'Registrar planos y cargar revisiones',
   DOCUMENTS_APPROVE: 'Aprobar revisiones de planos',
+  PRODUCTION_READ: 'Ver la agenda de producción',
+  PRODUCTION_MANAGE: 'Gestionar franjas y dependencias de producción',
 };
 
 type RoleFormProps = {

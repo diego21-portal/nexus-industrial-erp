@@ -1,6 +1,6 @@
 # Requisitos funcionales
 
-Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md) · [Resultados de v0.7.0](../testing/v0.7.0.md) · [Resultados de v0.8.0](../testing/v0.8.0.md).
+Cada fila define un criterio de aceptación. La SRS especifica las reglas y la estrategia describe cómo comprobarlas. [SRS](SRS.md) · [Estrategia](../testing/testing-strategy.md) · [Resultados de v0.6.0](../testing/v0.6.0.md) · [Resultados de v0.7.0](../testing/v0.7.0.md) · [Resultados de v0.8.0](../testing/v0.8.0.md) · [Resultados de v0.9.0](../testing/v0.9.0.md).
 
 | ID | Entrega | Capacidad y criterio observable | Prueba |
 | --- | --- | --- | --- |
@@ -21,5 +21,8 @@ Cada fila define un criterio de aceptación. La SRS especifica las reglas y la e
 | RF-15 | v0.8.0 | Registrar un código normalizado por plano y empresa. Cargar un PDF de hasta 2 MiB, reintentar la misma carga sin duplicarla y aprobarlo como otra persona autorizada. | QA-19 |
 | RF-16 | v0.8.0 | Vincular a la OT una revisión aprobada antes de ejecutarla. Conservar esa revisión al cerrar la orden y aprobar una revisión posterior del mismo plano. | QA-20 |
 | RF-17 | v0.8.0 | Autorizar cada descarga por permiso en el catálogo o alcance de OT. Impedir la descarga a otra empresa o si se perdió la autorización. | QA-21 |
+| RF-18 | v0.9.0 | Consultar franjas UTC de máquinas y OT por empresa con los dos permisos de lectura. Rechazar accesos ajenos y edición por un perfil de consulta. | QA-22 |
+| RF-19 | v0.9.0 | Reservar, reprogramar y liberar la franja de una OT. Admitir contigüidad y rechazar solapamientos ante concurrencia. Al fallar un cambio conservar la franja y la versión previas. La cancelación libera en la misma transacción. | QA-23 |
+| RF-20 | v0.9.0 | Registrar dependencias acíclicas entre órdenes de la misma empresa. Si ambas tienen franja, exigir precedencia al vincularlas y al reprogramar. Conservar un evento por cambio confirmado y recuperar su recibo al repetirlo. | QA-24 |
 
 RF-06 se verifica en el servicio interno de Inventario y en la integración de OT. La ruta de reserva requiere una OT asignada de la organización autorizada.

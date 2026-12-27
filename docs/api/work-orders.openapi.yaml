@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Nexus Industrial ERP · Órdenes de trabajo
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Contrato de órdenes de trabajo. Desde v0.7.0, el detalle incluye
     el origen preventivo cuando la OT proviene de un plan de mantenimiento. Desde v0.8.0
     también devuelve las revisiones de planos vinculadas a esa orden.
+    Desde v0.9.0 las franjas de equipo y dependencias usan el mismo
+    versionado de OT. El detalle de la agenda se consulta en production.openapi.yaml.
     La organización de la ruta determina el alcance. Cada solicitud comprueba la sesión, la membresía
     vigente y el permiso de la operación. El permiso WORK_ORDERS_READ permite
     consultar todas las órdenes de la empresa. WORK_ORDERS_EXECUTE por sí
@@ -611,6 +613,144 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/Failure' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: scheduleWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Reservar o cambiar la franja de un equipo
+      description: |
+        Requiere WORK_ORDERS_PLAN y PRODUCTION_MANAGE. Se admite en PLANIFICADA y ASIGNADA.
+        Al confirmar conserva el estado y suma una versión. El recibo y la auditoría se guardan con el cambio.
+        La franja dura hasta siete días. El inicio está incluido y el fin está excluido.
+        El equipo y la orden deben pertenecer a la empresa. En una OT preventiva se usa el equipo del plan.
+        La API rechaza franjas que se cruzan en el mismo equipo o contradicen la agenda de una dependencia.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/unschedule:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: unscheduleWorkOrder
+      tags: [Órdenes de trabajo]
+      summary: Liberar la franja activa de una OT
+      description: |
+        Requiere WORK_ORDERS_PLAN y PRODUCTION_MANAGE. Se admite en PLANIFICADA y ASIGNADA.
+        Al confirmar conserva el estado y suma una versión. El recibo y la auditoría se guardan con el cambio.
+        La liberación mantiene el historial de la orden y retira la franja de la agenda.
+        Si no existe una franja activa, devuelve BOOKING_NOT_FOUND. Al cancelar la OT se libera la franja en la misma transacción.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Command' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/add-dependency:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: addWorkOrderDependency
+      tags: [Órdenes de trabajo]
+      summary: Registrar la orden anterior de una OT
+      description: |
+        Requiere WORK_ORDERS_PLAN y PRODUCTION_MANAGE. Se admite en PLANIFICADA y ASIGNADA.
+        Al confirmar conserva el estado y suma una versión. El recibo y la auditoría se guardan con el cambio.
+        La orden anterior debe pertenecer a la empresa y no puede estar cancelada.
+        Se permiten hasta 20 relaciones directas por orden. Se rechazan ciclos directos o transitivos.
+        Cuando ambas órdenes tienen franjas activas, la anterior debe terminar antes del inicio de la siguiente o en ese mismo instante.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionDependencyInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/organizations/{organizationId}/work-orders/{id}/remove-dependency:
+    parameters:
+      - $ref: '#/components/parameters/Organization'
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: removeWorkOrderDependency
+      tags: [Órdenes de trabajo]
+      summary: Desvincular una orden anterior
+      description: |
+        Requiere WORK_ORDERS_PLAN y PRODUCTION_MANAGE. Se admite en PLANIFICADA y ASIGNADA.
+        Al confirmar conserva el estado y suma una versión. El recibo y la auditoría se guardan con el cambio.
+        Retira la relación sin alterar las franjas de ninguna de las órdenes.
+        Si no existe la relación, devuelve DEPENDENCY_NOT_FOUND.
+      security:
+        - session: []
+          csrf: []
+        - localSession: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionDependencyInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Receipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/organizations/{organizationId}/work-orders/{id}/documents/{revisionId}/file:
     parameters:
       - $ref: '#/components/parameters/Organization'
@@ -745,6 +885,15 @@ components:
         | DOCUMENT_ALREADY_ATTACHED | La OT ya conserva una revisión de ese plano. |
         | DOCUMENT_NOT_APPROVED | La revisión todavía está pendiente de aprobación. |
         | DOCUMENT_LIMIT | La orden alcanzó el máximo de 20 planos. |
+        | SCHEDULE_OVERLAP | El equipo tiene otra reserva que se cruza con la franja. |
+        | BOOKING_NOT_FOUND | La orden no tiene una franja activa para liberar. |
+        | ASSET_MISMATCH | La OT preventiva debe usar el equipo de su plan. |
+        | DEPENDENCY_CYCLE | La nueva relación formaría un ciclo directo o transitivo. |
+        | DEPENDENCY_TIME_CONFLICT | Las franjas contradicen el orden temporal de una dependencia. |
+        | DEPENDENCY_ALREADY_EXISTS | La relación ya está registrada. |
+        | DEPENDENCY_LIMIT | La OT ya tiene 20 órdenes anteriores directas. |
+        | DEPENDENCY_NOT_FOUND | La relación solicitada no está registrada. |
+        | PREDECESSOR_CANCELLED | La orden propuesta como anterior está cancelada. |
         | CONFLICT | Otro conflicto de la operación. |
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
@@ -805,7 +954,7 @@ components:
       examples: ['0.000', '7.000']
     Action:
       type: string
-      enum: [evaluate, approve, plan, assign, reassign, reserve, start, consume, release, submit, return, close, cancel, attach-document]
+      enum: [evaluate, approve, plan, assign, reassign, reserve, start, consume, release, submit, return, close, cancel, attach-document, schedule, unschedule, add-dependency, remove-dependency]
     CreateInput:
       type: object
       additionalProperties: false
@@ -827,6 +976,34 @@ components:
       properties:
         requestId: { $ref: '#/components/schemas/Id' }
         expectedVersion: { $ref: '#/components/schemas/Version' }
+    ScheduleInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, assetId, startsAt, endsAt]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        assetId: { $ref: '#/components/schemas/Id' }
+        startsAt: { $ref: './production.openapi.yaml#/components/schemas/Instant' }
+        endsAt: { $ref: './production.openapi.yaml#/components/schemas/Instant' }
+      examples:
+        - requestId: 114553a0-acd2-4294-a9dd-8d5cd88d4dce
+          expectedVersion: 4
+          assetId: c704a7dd-ee20-405c-8c93-684182d86520
+          startsAt: '2027-02-01T09:00:00.000Z'
+          endsAt: '2027-02-01T10:00:00.000Z'
+    ProductionDependencyInput:
+      type: object
+      additionalProperties: false
+      required: [requestId, expectedVersion, predecessorId]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        expectedVersion: { $ref: '#/components/schemas/Version' }
+        predecessorId: { $ref: '#/components/schemas/Id' }
+      examples:
+        - requestId: 99e46847-f6d8-4d2a-90ee-a9e11db96b20
+          expectedVersion: 5
+          predecessorId: 878da93f-f817-4826-b2f5-03e219d14b52
     AttachDocumentInput:
       type: object
       additionalProperties: false
@@ -992,6 +1169,7 @@ components:
               description: La persona asignada conserva membresía vigente y permiso de ejecución.
             allowedActions:
               type: array
+              description: Acciones del tablero de OT. Las acciones de agenda se ofrecen en el módulo Producción.
               items: { $ref: '#/components/schemas/Action' }
             lines:
               type: array
@@ -1112,7 +1290,7 @@ components:
         assigneeName: { type: [string, 'null'] }
         note:
           type: [string, 'null']
-          description: Resultado, motivo, conformidad o identificación de la revisión cuando la acción lo requiere.
+          description: Resultado, motivo, conformidad, revisión o detalle de agenda según la acción.
         fromStatus:
           anyOf:
             - $ref: '#/components/schemas/Status'
