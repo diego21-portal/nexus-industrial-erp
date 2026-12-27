@@ -25,6 +25,11 @@ test('transiciones de OT · matriz completa y estados terminales', () => {
   for (const status of ['SOLICITADA', 'EVALUADA', 'APROBADA', 'PLANIFICADA', 'ASIGNADA']) {
     expected[status]['attach-document'] = status;
   }
+  for (const status of ['PLANIFICADA', 'ASIGNADA']) {
+    for (const action of ['schedule', 'unschedule', 'add-dependency', 'remove-dependency']) {
+      expected[status][action] = status;
+    }
+  }
   for (const status of Object.values(WorkOrderStatus)) {
     for (const action of actions) {
       if (expected[status][action]) assert.equal(nextStatus(status, action), expected[status][action]);
@@ -58,6 +63,8 @@ test('OT · alcance del operario, autorizaciones de cada fase y remanentes', () 
   assert.equal(canAct(['DOCUMENTS_READ'], 'a', 'attach-document', 'SOLICITADA', null), false);
   assert.deepEqual(grants([...technical, 'DOCUMENTS_READ'], 'SOLICITADA'), ['attach-document', 'evaluate']);
   assert.deepEqual(grants([...technical, 'DOCUMENTS_READ'], 'CERRADA'), []);
+  assert.equal(canAct(technical, 'a', 'schedule', 'PLANIFICADA', null), false);
+  assert.equal(canAct([...technical, 'PRODUCTION_MANAGE'], 'a', 'schedule', 'PLANIFICADA', null), true);
 });
 
 test('OT · cantidades exactas, fechas de calendario y normalización de la intención', () => {

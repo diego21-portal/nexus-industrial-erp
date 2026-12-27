@@ -1,6 +1,6 @@
 # Roadmap · De la primera instalación a v1.0.0
 
-**Estado del proyecto.** Compras, inventario, OT y mantenimiento preventivo están integrados en `main` hasta **v0.7.0**. La candidata **v0.8.0** vincula revisiones aprobadas de planos a las OT. La historia continúa con planificación, avisos y análisis. [Demo del MVP](demo/README.md) · [Guía de planos](development/documents.md) · [Evidencia de v0.8.0](testing/v0.8.0.md).
+**Estado del proyecto.** Compras, inventario, OT, mantenimiento preventivo y planos están integrados en `main` hasta **v0.8.0**. La candidata **v0.9.0** incorpora franjas de máquinas y dependencias entre OT. Avisos de cambios e indicadores quedan en los hitos siguientes. [Demo del MVP](demo/README.md) · [Agenda de producción](development/production.md) · [Evidencia de v0.9.0](testing/v0.9.0.md).
 
 ## Cómo acelerar sin perder el control del stock
 
@@ -41,7 +41,7 @@ Cada hito agrega un uso concreto al escenario de los rodamientos. Antes de imple
 | --- | --- | --- |
 | v0.7.0 · CMMS | Registrar una prensa, programar un cambio de rodamiento periódico y generar la OT al vencer. | Reintentos y acciones simultáneas generan una sola OT por vencimiento. El historial del activo muestra la intervención cerrada. |
 | v0.8.0 · Documentos | Adjuntar la revisión aprobada de un plano a la OT. | Publicar una nueva revisión conserva la usada en el trabajo. Otra empresa no puede descargarla. |
-| v0.9.0 · Producción | Reservar una franja de máquina para la intervención. | Rechazar solapamientos y dependencias cíclicas tanto en API como al reprogramar desde la interfaz. |
+| v0.9.0 · Producción | Reservar y reprogramar una franja de máquina para la intervención. | Rechazar solapamientos y ciclos al planificar mediante la API y la interfaz. Conservar la planificación previa y verificar carreras con conexiones independientes. |
 | v0.10.0 · Eventos y jobs | Avisar al responsable sobre asignación o cambio de horario. | Una notificación persistente por evento y destinatario. Probar reinicio, reintento y actualización de la vista sin duplicados. |
 | v0.11.0 · BI | Calcular cumplimiento de OT y consumo por activo. | Definir numerador, denominador, período, zona y unidades. Conciliar con órdenes y movimientos autorizados de la demo. |
 

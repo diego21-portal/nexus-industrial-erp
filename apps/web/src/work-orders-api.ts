@@ -7,7 +7,7 @@ export const states = [
 ] as const;
 export const actions = [
   'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
-  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document',
+  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document', 'schedule', 'unschedule', 'add-dependency', 'remove-dependency',
 ] as const;
 export const priorities = ['BAJA', 'MEDIA', 'ALTA', 'URGENTE'] as const;
 export type Status = (typeof states)[number];
@@ -25,7 +25,9 @@ export type WorkInput =
   | { action: 'attach-document'; revisionId: string }
   | { action: 'submit'; result: string }
   | { action: 'close'; conformity: string }
-  | { action: 'approve' | 'reserve' | 'start' };
+  | { action: 'schedule'; assetId: string; startsAt: string; endsAt: string }
+  | { action: 'add-dependency' | 'remove-dependency'; predecessorId: string }
+  | { action: 'approve' | 'reserve' | 'start' | 'unschedule' };
 
 function choice<T extends string>(allowed: readonly T[], value: unknown): T {
   return allowed.find((candidate) => candidate === value) ?? malformed();

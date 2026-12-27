@@ -140,6 +140,10 @@ function readInput(action: OrderAction, data: FormData, order: WorkDetail, catal
     case 'close': return note ? { action, conformity: note } : 'Registrá la conformidad de supervisión.';
     case 'return':
     case 'cancel': return note ? { action, reason: note } : 'Indicá el motivo.';
+    case 'schedule':
+    case 'unschedule':
+    case 'add-dependency':
+    case 'remove-dependency': return 'Usá la agenda de producción para modificar la planificación.';
     default: return { action };
   }
 }

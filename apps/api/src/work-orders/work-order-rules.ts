@@ -1,12 +1,15 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { OrganizationPermission, WorkOrderStatus } from '../generated/prisma/client.js';
-import { actions, type Action } from './work-order-input.js';
+import { actions, isProductionAction, type Action } from './work-order-input.js';
 
 type Grants = readonly OrganizationPermission[];
 type State = WorkOrderStatus;
 type Route = Partial<Record<State, State>>;
 
+const productionStates: Route = { PLANIFICADA: 'PLANIFICADA', ASIGNADA: 'ASIGNADA' };
 const routes: Record<Action, Route> = {
+  schedule: productionStates, unschedule: productionStates,
+  'add-dependency': productionStates, 'remove-dependency': productionStates,
   evaluate: { SOLICITADA: 'EVALUADA' },
   approve: { EVALUADA: 'APROBADA' },
   plan: { APROBADA: 'PLANIFICADA' },
@@ -57,6 +60,11 @@ export function canAct(
     case 'assign':
     case 'reserve':
       return permissions.includes('WORK_ORDERS_PLAN');
+    case 'schedule':
+    case 'unschedule':
+    case 'add-dependency':
+    case 'remove-dependency':
+      return permissions.includes('WORK_ORDERS_PLAN') && permissions.includes('PRODUCTION_MANAGE');
     case 'attach-document':
       return canAttachDocuments(permissions);
     case 'release':
@@ -80,6 +88,8 @@ export function allowedActions(
   readiness: { hasOpen: boolean; complete: boolean; assigneeActive: boolean },
 ) {
   return actions.filter((action) => {
+    // Edits to the calendar are offered in the production workspace.
+    if (isProductionAction(action)) return false;
     if (!routes[action][order.status] || !canAct(permissions, userId, action, order.status, order.assigneeId)) return false;
     switch (action) {
       case 'reserve': return !readiness.complete;

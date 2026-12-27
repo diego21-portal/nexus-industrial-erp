@@ -16,6 +16,8 @@ export const commands: Record<Action | 'create', string> = {
   assign: 'Asignar trabajo', reassign: 'Reasignar trabajo', reserve: 'Reservar materiales', start: 'Iniciar trabajo',
   consume: 'Registrar consumo', release: 'Liberar sobrante', submit: 'Enviar a control',
   return: 'Devolver a ejecución', close: 'Cerrar orden', cancel: 'Cancelar orden', 'attach-document': 'Adjuntar plano',
+  schedule: 'Reservar franja', unschedule: 'Liberar franja',
+  'add-dependency': 'Agregar dependencia', 'remove-dependency': 'Quitar dependencia',
 };
 
 export const outcomes: Record<Action | 'create', string> = {
@@ -23,7 +25,8 @@ export const outcomes: Record<Action | 'create', string> = {
   assign: 'Trabajo asignado', reassign: 'Responsable cambiado', reserve: 'Materiales reservados',
   start: 'Trabajo iniciado', consume: 'Consumo registrado', release: 'Material liberado',
   submit: 'Resultado enviado a control', return: 'Devuelta a ejecución', close: 'Cierre conforme', cancel: 'Orden cancelada',
-  'attach-document': 'Plano adjuntado',
+  'attach-document': 'Plano adjuntado', schedule: 'Franja reservada', unschedule: 'Franja liberada',
+  'add-dependency': 'Dependencia agregada', 'remove-dependency': 'Dependencia quitada',
 };
 
 const messages: Record<string, string> = {

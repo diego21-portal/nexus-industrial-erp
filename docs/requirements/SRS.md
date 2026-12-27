@@ -1,6 +1,6 @@
 # SRS · Comportamiento del MVP
 
-Especificación del MVP y las extensiones de mantenimiento preventivo y planos. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](../api/maintenance.openapi.yaml) · [OpenAPI de planos](../api/documents.openapi.yaml).
+Especificación del MVP y las extensiones de mantenimiento preventivo, planos y producción. Las reglas de negocio definen los contratos y los casos de prueba. [Requisitos funcionales](functional-requirements.md) · [Calidad](non-functional-requirements.md) · [OpenAPI de OT](../api/work-orders.openapi.yaml) · [OpenAPI de mantenimiento](../api/maintenance.openapi.yaml) · [OpenAPI de planos](../api/documents.openapi.yaml) · [OpenAPI de producción](../api/production.openapi.yaml).
 
 ## 1. Identidad y autorización
 
@@ -12,14 +12,14 @@ Los perfiles de demo agrupan permisos que concede una membresía. Administrar mi
 | --- | --- |
 | Administración | Mantener membresías, roles y límites de aprobación. Revocar accesos. |
 | Compras | Mantener proveedores, crear y enviar OC, cancelar borradores propios. |
-| Supervisión | Aprobar o rechazar OC dentro de su límite y cancelar OC sin ingresos. Aprobar, controlar, devolver, reasignar, cerrar o cancelar OT y consultar su historial. |
+| Supervisión | Aprobar o rechazar OC dentro de su límite y cancelar OC sin ingresos. Aprobar, controlar, devolver, reasignar, cerrar o cancelar OT y consultar su historial. Consultar la agenda de producción. |
 | Depósito | Recibir compras y consultar inventario. El permiso de gestión de inventario también habilita catálogo y movimientos manuales. |
-| Oficina técnica | Solicitar, evaluar, planificar, asignar OT y reservar o liberar materiales de las OT asignadas. |
+| Oficina técnica | Solicitar, evaluar, planificar, asignar OT y reservar o liberar materiales de las OT asignadas. Gestionar franjas y dependencias de OT en preparación. |
 | Operación | Iniciar la OT propia, consumir lo reservado, liberar remanentes y pasarla a control. |
 
 La ausencia de permiso deniega la acción. Los datos de otra organización se excluyen de búsquedas, totales, historial y documentos individuales. Las sesiones y los límites de confianza se detallan en [Seguridad](../security/security-strategy.md).
 
-El propietario administra los roles y puede delegar permisos de miembros, inventario, compras, OT, mantenimiento y planos. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
+El propietario administra los roles y puede delegar permisos de miembros, inventario, compras, OT, mantenimiento, planos y producción. Una membresía con solo el permiso `WORK_ORDERS_EXECUTE` ve sus OT asignadas. La API comprueba el permiso en cada operación. La [guía de roles y permisos](../development/rbac.md) describe la matriz aplicada y los estados de rechazo.
 
 ## 2. Materiales y cantidades
 
@@ -107,3 +107,11 @@ La generación se ofrece bajo demanda. Las alertas y los trabajos programados se
 - `WORK_ORDERS_PLAN` y `DOCUMENTS_READ` en conjunto permiten vincular una revisión aprobada a la OT en preparación, desde `SOLICITADA` hasta `ASIGNADA`. Cada OT puede conservar hasta 20 planos y una revisión por plano. La transacción suma una versión, guarda el evento y conserva el vínculo exacto. Las revisiones nuevas permanecen disponibles para otras OT.
 - La descarga del catálogo requiere acceso al documento. Para una revisión pendiente se necesita permiso de gestión o aprobación. La descarga desde una orden visible se acota a la revisión vinculada. El operario dispone de los planos de la OT asignada con su permiso de ejecución vigente.
 - Las descargas se sirven con nombre controlado por el servidor como adjuntos privados. El sistema revalida el acceso a cada solicitud. Las URLs y los bytes de trabajo quedan acotados a la sesión y empresa autorizadas. [Guía](../development/documents.md) · [ADR de revisiones](../adr/0008-drawing-revisions.md).
+
+## 8. Franjas de producción y dependencias
+
+- La agenda consulta activos y órdenes de la organización. Requiere `PRODUCTION_READ` y `WORK_ORDERS_READ`. La gestión requiere `PRODUCTION_MANAGE` y `WORK_ORDERS_PLAN`, y solo está habilitada para OT `PLANIFICADA` o `ASIGNADA`. La autorización también se verifica al reintentar.
+- Cada orden tiene a lo sumo una franja vigente. Una OT preventiva conserva el equipo de origen. El inicio y el fin se envían como instantes UTC terminados en `Z`. El intervalo `[inicio, fin)` dura más de cero y como máximo siete días. Dos franjas del mismo activo pueden tocarse en sus extremos. El solapamiento genera conflicto.
+- Cada OT admite hasta 20 dependencias directas únicas. Una predecesora debe pertenecer a la misma empresa y encontrarse vigente al agregarla. Se rechazan las relaciones consigo misma y los ciclos directos o indirectos. Cuando ambas OT de una relación tienen franja, el fin de la predecesora debe ser menor o igual al inicio de la sucesora. Se comprueba al agregar la dependencia y al cambiar cualquiera de las dos franjas.
+- Los cambios reutilizan el contrato de OT con `requestId` y `expectedVersion`. Una transacción conserva el evento de OT y la auditoría, y serializa las modificaciones de producción de la misma empresa en PostgreSQL. Un conflicto deja intactos la franja anterior, la versión y el historial. Repetir una solicitud confirmada con los mismos datos devuelve el mismo recibo mientras el actor conserve permiso.
+- La cancelación de la OT libera su franja vigente en la misma transacción. Las dependencias registradas se conservan. La precedencia ordena la agenda y el inicio de la OT sigue las reglas de asignación y stock. [Guía](../development/production.md) · [ADR](../adr/0009-production-scheduling.md).

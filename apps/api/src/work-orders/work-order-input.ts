@@ -1,11 +1,19 @@
 import { BadRequestException } from '@nestjs/common';
 import { WorkOrderPriority, WorkOrderStatus } from '../generated/prisma/client.js';
 import { quantity } from '../inventory/inventory-input.js';
+import { scheduleInput } from '../production/production-input.js';
 import { fields, pageNumber, text, uuid } from '../validation/input.js';
+
+export const productionActions = ['schedule', 'unschedule', 'add-dependency', 'remove-dependency'] as const;
+type ProductionAction = (typeof productionActions)[number];
+
+export function isProductionAction(action: string): action is ProductionAction {
+  return productionActions.some((candidate) => candidate === action);
+}
 
 export const actions = [
   'evaluate', 'approve', 'plan', 'assign', 'reassign', 'reserve', 'start',
-  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document',
+  'consume', 'release', 'submit', 'close', 'return', 'cancel', 'attach-document', ...productionActions,
 ] as const;
 export type Action = (typeof actions)[number];
 
@@ -86,6 +94,17 @@ export function command(name: string, body: unknown) {
     case 'attach-document': {
       const { base, data } = input('revisionId');
       return { ...base, action, revisionId: uuid(data.revisionId, 'revisionId') };
+    }
+    case 'schedule': {
+      const { base, data } = input('assetId', 'startsAt', 'endsAt');
+      return { ...base, action, ...scheduleInput(data) };
+    }
+    case 'unschedule':
+      return { ...input().base, action };
+    case 'add-dependency':
+    case 'remove-dependency': {
+      const { base, data } = input('predecessorId');
+      return { ...base, action, predecessorId: uuid(data.predecessorId, 'predecessorId') };
     }
     case 'consume':
     case 'release': {

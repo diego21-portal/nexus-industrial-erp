@@ -1,6 +1,6 @@
 # Modelo conceptual de datos
 
-Modelo conceptual del MVP, mantenimiento preventivo y planos. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
+Modelo conceptual del MVP, mantenimiento preventivo, planos y producción. El esquema físico y las migraciones de PostgreSQL están en `apps/api/prisma`.
 
 ## Identidad y pertenencia
 
@@ -79,6 +79,20 @@ Cada plano conserva un código normalizado único en la empresa. Cada revisión 
 
 La relación de OT almacena el identificador de la revisión exacta. Las claves compuestas preservan empresa, plano y orden. Hay una sola fila por plano y OT, incluso si después se aprueban más revisiones. El evento del vínculo forma parte del historial de la orden y se confirma en la misma transacción. [ADR de revisiones](../adr/0008-drawing-revisions.md).
 
+## Franjas y dependencias de producción
+
+```mermaid
+erDiagram
+    ACTIVO ||--o{ FRANJA_PRODUCCION : reserva
+    OT ||--o| FRANJA_PRODUCCION : programa
+    OT ||--o{ DEPENDENCIA_OT : tiene
+    OT ||--o{ DEPENDENCIA_OT : precede
+```
+
+`production_bookings` guarda por empresa una fila por orden con el activo, los extremos UTC y el instante de liberación cuando corresponde. `production_dependencies` vincula una OT con otra predecesora de la misma empresa. Las claves compuestas impiden mezclar empresas y una restricción local impide el vínculo consigo misma.
+
+La API serializa las escrituras de producción por empresa con un bloqueo transaccional en PostgreSQL. Comprueba solapamientos de los intervalos semiabiertos, detecta ciclos mediante una consulta recursiva y valida la precedencia cuando ambas franjas están vigentes. La modificación de datos, la versión de la OT y su evento se confirman juntos. [ADR de producción](../adr/0009-production-scheduling.md).
+
 ## Claves y aislamiento
 
 Los identificadores internos usan UUID. Las claves compuestas acotan las relaciones a una organización. Una línea de OT identifica orden, material y depósito. Una reserva vinculada a OT referencia esa línea con `(organization_id, work_order_id, material_id, warehouse_id)`. El saldo se identifica por organización, material y depósito.
@@ -113,4 +127,4 @@ Para cada organización, depósito y material, partir de cero y registrar el sal
 
 ## Extensiones futuras
 
-Lotes y números de serie modificarían la granularidad del stock. Planificación añadiría dependencias y asignaciones de recursos. El almacenamiento de objetos podrá evaluarse para volúmenes de planos superiores a los del entorno de demostración. Estas relaciones se diseñarán al abordar cada flujo.
+Lotes y números de serie modificarían la granularidad del stock. El almacenamiento de objetos podrá evaluarse para volúmenes de planos superiores a los del entorno de demostración. Estas relaciones se diseñarán al abordar cada flujo.
