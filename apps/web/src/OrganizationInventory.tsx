@@ -403,7 +403,7 @@ export function OrganizationInventory({
   return (
     <section className="access-panel inventory-panel" aria-labelledby="inventory-title">
       <div className="inventory-header">
-        <h3 id="inventory-title">Inventario</h3>
+        <h3 id="inventory-title" tabIndex={-1}>Inventario</h3>
         <button className="button-secondary" type="button" disabled={busy || load.kind === 'loading'} onClick={() => void refresh()}>
           Actualizar inventario
         </button>

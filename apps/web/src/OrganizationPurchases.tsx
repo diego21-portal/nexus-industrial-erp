@@ -369,7 +369,7 @@ export function OrganizationPurchases({
   return (
     <section className="access-panel purchases-panel" aria-labelledby="purchases-title" aria-busy={busy || scope.kind === 'loading'}>
       <div className="inventory-header">
-        <h3 id="purchases-title">Compras</h3>
+        <h3 id="purchases-title" tabIndex={-1}>Compras</h3>
         <button type="button" className="button-secondary" disabled={busy || scope.kind === 'loading'} onClick={refresh}>Actualizar compras</button>
       </div>
       {scope.kind === 'loading' && <p className="muted" role="status">Cargando compras…</p>}

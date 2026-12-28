@@ -1,0 +1,19 @@
+name: nexus-runtime
+
+services:
+  app:
+    image: ${NEXUS_APP_IMAGE:?set NEXUS_APP_IMAGE in the runtime environment}
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?set the public HTTPS origin}
+      DATABASE_URL: ${DATABASE_URL:?set the application role PostgreSQL URL}
+    ports:
+      - "127.0.0.1:${NEXUS_RUNTIME_PORT:-3000}:3000"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

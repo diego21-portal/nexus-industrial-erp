@@ -1,0 +1,10 @@
+# Example for Caddy on the same deployment host as compose.runtime.yaml.
+# Supply NEXUS_DOMAIN as a DNS hostname and match the runtime origin.
+{$NEXUS_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:{$NEXUS_RUNTIME_PORT:3000} {
+        health_uri /health/ready
+        health_interval 15s
+        health_timeout 3s
+    }
+}

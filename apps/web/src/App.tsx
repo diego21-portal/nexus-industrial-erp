@@ -11,6 +11,17 @@ type AuthState =
   | { kind: 'signed-out'; notice?: string }
   | { kind: 'signed-in'; session: Session };
 
+function LoginCover() {
+  return (
+    <div className="login-cover">
+      <span className="login-cover__name">Nexus Industrial ERP</span>
+      <p className="login-cover__title">Operaciones de planta</p>
+      <p className="login-cover__copy">Coordiná órdenes, insumos y equipos desde el espacio de trabajo de tu organización.</p>
+      <div className="login-cover__diagram" aria-hidden="true"><i /><i /><i /></div>
+    </div>
+  );
+}
+
 function LoginForm({ notice, onLogin }: { notice?: string; onLogin: (session: Session) => void }) {
   const submitting = useRef(false);
   const [pending, setPending] = useState(false);
@@ -104,13 +115,14 @@ export function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main-content">Ir al contenido principal</a>
       <header className="site-header">
         <div className="page-width site-header__inner">
-          <span className="brand-mark" aria-hidden="true">N</span>
-          <span>Nexus Industrial ERP</span>
+          <img className="brand-mark" src="/icons/nexus-192.png" alt="" width="36" height="36" />
+          <span className="brand-wordmark">Nexus <span>Industrial ERP</span></span>
         </div>
       </header>
-      <main className="page-width workspace">
+      <main className="page-width workspace" id="main-content" tabIndex={-1}>
         {state.kind === 'checking' && (
           <section className="panel access-status">
             <h1>Acceso</h1>
@@ -124,7 +136,12 @@ export function App() {
             <button type="button" onClick={retrySession}>Volver a comprobar</button>
           </section>
         )}
-        {state.kind === 'signed-out' && <LoginForm notice={state.notice} onLogin={updateSession} />}
+        {state.kind === 'signed-out' && (
+          <div className="login-layout">
+            <LoginCover />
+            <LoginForm notice={state.notice} onLogin={updateSession} />
+          </div>
+        )}
         {state.kind === 'signed-in' && (
           <OrganizationWorkspace
             key={state.session.user.id}
