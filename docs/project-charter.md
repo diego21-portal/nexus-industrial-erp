@@ -26,6 +26,6 @@ El desarrollo se organiza alrededor de un flujo a la vez. Una ampliación entra 
 ## Límites y decisiones pendientes
 
 - Usar organizaciones y materiales sintéticos. No se presupone una instalación productiva, asesoría fiscal ni integración con maquinaria.
-- Español como primer idioma operativo. Preparar cadenas traducibles desde la primera vista y cubrir el recorrido principal en inglés antes de v1.0.0.
+- Español como idioma de la primera web de portafolio. La localización de todo el recorrido al inglés se mantiene como trabajo posterior.
 - Antes de incorporar usuarios reales, revisar retención y recuperación de datos, alojamiento, soporte, permisos y licencia. MIT es una opción en evaluación.
 - [Alcance del MVP](requirements/MVP.md), [roadmap](roadmap.md) y [registro de riesgos](risk-register.md) guían la revisión al final de cada incremento.

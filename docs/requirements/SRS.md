@@ -115,3 +115,10 @@ La generación se ofrece bajo demanda. Las alertas y los trabajos programados se
 - Cada OT admite hasta 20 dependencias directas únicas. Una predecesora debe pertenecer a la misma empresa y encontrarse vigente al agregarla. Se rechazan las relaciones consigo misma y los ciclos directos o indirectos. Cuando ambas OT de una relación tienen franja, el fin de la predecesora debe ser menor o igual al inicio de la sucesora. Se comprueba al agregar la dependencia y al cambiar cualquiera de las dos franjas.
 - Los cambios reutilizan el contrato de OT con `requestId` y `expectedVersion`. Una transacción conserva el evento de OT y la auditoría, y serializa las modificaciones de producción de la misma empresa en PostgreSQL. Un conflicto deja intactos la franja anterior, la versión y el historial. Repetir una solicitud confirmada con los mismos datos devuelve el mismo recibo mientras el actor conserve permiso.
 - La cancelación de la OT libera su franja vigente en la misma transacción. Las dependencias registradas se conservan. La precedencia ordena la agenda y el inicio de la OT sigue las reglas de asignación y stock. [Guía](../development/production.md) · [ADR](../adr/0009-production-scheduling.md).
+
+
+## Operación web v1.0.0
+
+- La bandeja deriva avisos del historial confirmado de OT. Los eventos de asignación, reasignación y cambios de franja conservan su destinatario. El usuario accede mientras tenga permiso de ejecución y siga asignado. La lectura conserva un acuse por empresa, evento y usuario.
+- Puntualidad cuenta cierres de OT con franja vigente dentro del período. Un cierre a más tardar al fin de la franja suma un cierre puntual. Consumo suma movimientos de tipo `CONSUME` vinculados con la OT y el activo, agrupando material y unidad. Ambas consultas usan `[desde, hasta)` en UTC.
+- La interfaz usa los mismos permisos por organización en escritorio y pantalla angosta. El artefacto de despliegue sirve la web junto a la API en el origen registrado. [Contrato](../api/operations.openapi.yaml) · [Base móvil](../architecture/mobile.md) · [Operación](../development/deployment.md).

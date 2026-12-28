@@ -26,3 +26,9 @@ Cada fila define un criterio de aceptación. La SRS especifica las reglas y la e
 | RF-20 | v0.9.0 | Registrar dependencias acíclicas entre órdenes de la misma empresa. Si ambas tienen franja, exigir precedencia al vincularlas y al reprogramar. Conservar un evento por cambio confirmado y recuperar su recibo al repetirlo. | QA-24 |
 
 RF-06 se verifica en el servicio interno de Inventario y en la integración de OT. La ruta de reserva requiere una OT asignada de la organización autorizada.
+
+| ID | Versión | Requisito | Prueba |
+| --- | --- | --- | --- |
+| RF-21 | v1.0.0 | Mostrar al responsable avisos persistidos de asignación o franja. Cada evento y destinatario admiten un solo acuse de lectura. Revalidar la membresía y la asignación al consultar o acusar. | QA-25 |
+| RF-22 | v1.0.0 | Conciliar cierres puntuales y consumo exacto por activo, material y unidad en un período UTC. Proteger la consulta por empresa y permisos de OT, Producción e Inventario. | QA-26 |
+| RF-23 | v1.0.0 | Recorrer la intervención con una interfaz adaptable y metadatos web instalables. Servir el build y la API en el mismo origen en despliegues configurados. | QA-27, QA-28 |

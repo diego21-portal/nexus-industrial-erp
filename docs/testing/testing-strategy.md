@@ -50,6 +50,17 @@ Ejecutá las pruebas de mantenimiento sobre una base descartable y repetí el fl
 
 [Recorrido reproducible](../development/production.md) · [Resultados de v0.9.0](v0.9.0.md).
 
+## Extensión v1.0.0 · Operación web
+
+| Caso | Requisito | Nivel y acción | Resultado esperado |
+| --- | --- | --- | --- |
+| QA-25 | RF-21 | API y navegador · Asignar, reservar la franja, reintentar y marcar un aviso. Recargar y comprobar revocación. | Un aviso por evento y destinatario, un acuse persistente y acceso limitado a la asignación vigente. |
+| QA-26 | RF-22 | PostgreSQL y navegador · Recibir, intervenir, consumir y cerrar una OT con activo y franja. Conciliar informes. | Coinciden cierre, puntualidad y consumo exacto con Kardex y eventos. Una lectura sin permisos queda fuera del informe. |
+| QA-27 | RF-23 | Ejecutar el build en modo de producción local. Comprobar salud, recursos web, políticas de sesión y recuperación. | Arranque con configuración explícita. El mismo origen sirve API y web. La migración y el respaldo se ejecutan por separado. |
+| QA-28 | RF-23 | Chromium móvil y escritorio · Usar navegación, avisos y panel de indicadores. Leer manifiesto e íconos. | El recorrido conserva acceso, foco y legibilidad. Los metadatos de instalación se sirven con el build. |
+
+[Recorrido v1.0](../development/operations-v1.md) · [Evidencia v1.0](v1.0.0.md).
+
 ## Demo de aceptación del MVP
 
 En A, empezar con un material sin stock, un depósito y una orden aprobada por diez unidades. Usar B como control independiente. Leer saldos persistidos tras cada paso y contrastarlos con la interfaz.

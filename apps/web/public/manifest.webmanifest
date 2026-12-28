@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Nexus Industrial ERP",
+  "short_name": "Nexus ERP",
+  "description": "Espacio de trabajo para operaciones de planta.",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#edf2f6",
+  "theme_color": "#111f2e",
+  "icons": [
+    { "src": "/icons/nexus-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nexus-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nexus-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

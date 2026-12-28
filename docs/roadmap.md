@@ -1,6 +1,6 @@
 # Roadmap · De la primera instalación a v1.0.0
 
-**Estado del proyecto.** Compras, inventario, OT, mantenimiento preventivo y planos están integrados en `main` hasta **v0.8.0**. La candidata **v0.9.0** incorpora franjas de máquinas y dependencias entre OT. Avisos de cambios e indicadores quedan en los hitos siguientes. [Demo del MVP](demo/README.md) · [Agenda de producción](development/production.md) · [Evidencia de v0.9.0](testing/v0.9.0.md).
+**Estado del proyecto.** v0.9.0 está integrada. La candidata v1.0.0 reúne la evolución web de portafolio, los avisos, los indicadores y la preparación operativa. El trabajo en móvil nativo, la traducción integral y el despliegue en una cuenta cloud continúan después de la candidata. [Recorrido v1.0](development/operations-v1.md) · [Base móvil](architecture/mobile.md) · [Despliegue](development/deployment.md).
 
 ## Cómo acelerar sin perder el control del stock
 
@@ -42,27 +42,27 @@ Cada hito agrega un uso concreto al escenario de los rodamientos. Antes de imple
 | v0.7.0 · CMMS | Registrar una prensa, programar un cambio de rodamiento periódico y generar la OT al vencer. | Reintentos y acciones simultáneas generan una sola OT por vencimiento. El historial del activo muestra la intervención cerrada. |
 | v0.8.0 · Documentos | Adjuntar la revisión aprobada de un plano a la OT. | Publicar una nueva revisión conserva la usada en el trabajo. Otra empresa no puede descargarla. |
 | v0.9.0 · Producción | Reservar y reprogramar una franja de máquina para la intervención. | Rechazar solapamientos y ciclos al planificar mediante la API y la interfaz. Conservar la planificación previa y verificar carreras con conexiones independientes. |
-| v0.10.0 · Eventos y jobs | Avisar al responsable sobre asignación o cambio de horario. | Una notificación persistente por evento y destinatario. Probar reinicio, reintento y actualización de la vista sin duplicados. |
-| v0.11.0 · BI | Calcular cumplimiento de OT y consumo por activo. | Definir numerador, denominador, período, zona y unidades. Conciliar con órdenes y movimientos autorizados de la demo. |
+| Avisos · v1.0.0 | Mostrar al responsable los cambios de asignación y franja. | La bandeja conserva un aviso por evento y destinatario. Los acuses persisten y el acceso se revalida. |
+| Indicadores · v1.0.0 | Calcular puntualidad de OT y consumo por activo. | Conciliar numerador, denominador, período UTC y unidades con órdenes y movimientos autorizados. |
 
 Un worker, una cola, un outbox o WebSockets se justificarán con un requisito de entrega, carga o latencia. Sensores predictivos, optimización de producción y analítica avanzada quedan fuera del compromiso inicial.
 
-## Fase 4 · Estabilización y release
+## Fase 4 · Cierre web y preparación operativa
 
-| Objetivo | Alcance | Condición de salida |
-| --- | --- | --- |
-| v0.12.0 | Revisar seguridad, rendimiento, accesibilidad e idiomas. | Registrar resultados frente a [RNF-01 a RNF-09](requirements/non-functional-requirements.md) y resolver desvíos críticos. |
-| v0.13.0 | Operar y recuperar el sistema. | Detectar un error, seguirlo por correlación, ensayar restauración en otra base y repetir la demo. |
-| v0.14.0 · Condicional | Evaluar infraestructura cloud si existe un destino y presupuesto. | Documentar costo, prueba de despliegue y reversión autorizados. Si no hay necesidad, registrar la decisión y pasar a la candidata local reproducible. |
-| v1.0.0 | Primera versión integral estable y demostrable. | Cumplir la lista de salida inferior y aprobar explícitamente la publicación de la release. |
+La candidata v1.0.0 agrupa los incrementos previstos de avisos, indicadores y estabilización para la primera web de portafolio. El [informe de v1.0.0](testing/v1.0.0.md) registra qué se verificó y qué objetivos requieren trabajo posterior.
 
-## Criterios para v1.0.0
+| Control | Criterio |
+| --- | --- |
+| Recorrido web | La misma OT llega desde compra y recepción hasta cierre, aviso e indicador, con datos reproducibles en español. |
+| Integridad | CI ejecuta migraciones, permisos, concurrencia, reintentos, conciliaciones SQL y flujos de navegador. El ensayo de restauración se registra por separado. |
+| Operación | El runtime local sirve web y API, tiene verificación de salud y documenta actualización y recuperación. |
+| Publicación | El propietario revisa el PR, elige el commit integrado y decide cuándo crear la release y el despliegue. |
 
-- [ ] Una instalación limpia permite ejecutar el circuito completo en español e inglés, desde la compra hasta el indicador por activo.
-- [ ] Los contratos API, permisos, migraciones, referencias a planos y cambios incompatibles están documentados para la versión candidata.
-- [ ] CI pasa sobre el commit candidato. Las pruebas de aislamiento, concurrencia, idempotencia y restauración tienen evidencia. No quedan fallos críticos abiertos.
-- [ ] Se registran mediciones de rendimiento, cobertura y accesibilidad, junto con correcciones o desviaciones justificadas y aceptadas. Ninguna excepción permite fuga de datos ni pérdida de integridad.
-- [ ] Están disponibles el seed sintético, guía de operación, recuperación y reversión, recorrido de demo, changelog, limitaciones y decisión sobre licencia.
-- [ ] Revisar la candidata, elegir el commit aprobado y seguir el [flujo de publicación](development/conventions.md). Publicar código, crear una release y desplegar son decisiones independientes.
+## Próximos incrementos
 
-El [backlog](backlog.md) convierte los objetivos en trabajo revisable. Si una capacidad opcional no resuelve un problema del recorrido, puede esperar a v1.x.
+- **Idiomas y accesibilidad.** Inglés de extremo a extremo, formatos de organización y verificación con dispositivos y tecnologías de asistencia reales.
+- **Móvil.** Evaluar instalación, cámara, datos offline y distribución antes de crear un cliente nativo.
+- **Cloud.** Elegir destino, región, capacidad, coste, dominio y responsables. Ensayar respaldo, reversión y monitorización en un entorno de pruebas.
+- **Avisos externos.** Evaluar entrega programada, recuperación y deduplicación de un worker cuando haga falta enviar avisos fuera del ERP.
+
+[Backlog](backlog.md) · [Requisitos de calidad](requirements/non-functional-requirements.md).

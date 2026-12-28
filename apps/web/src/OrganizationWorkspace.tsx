@@ -136,7 +136,7 @@ export function OrganizationWorkspace({ session, onSessionExpired, onSessionChan
 
   return (
     <>
-      <div className="workspace-heading">
+      <div className="workspace-heading workspace-heading--identity">
         <div>
           <h1>Organizaciones</h1>
           <p className="identity-name">{session.user.displayName} <span>{session.user.email}</span></p>

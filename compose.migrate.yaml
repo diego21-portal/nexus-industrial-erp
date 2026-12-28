@@ -1,0 +1,16 @@
+name: nexus-migration
+
+services:
+  migrate:
+    image: ${NEXUS_MIGRATE_IMAGE:?set NEXUS_MIGRATE_IMAGE in the migration environment}
+    environment:
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?set the migrator role PostgreSQL URL}
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"

@@ -1,6 +1,16 @@
 # Historial de cambios
 
-## v0.9.0 · Candidata
+## v1.0.0 · Candidata web
+
+- Se renovó la interfaz con navegación por módulos, diseño adaptable y manifiesto instalable.
+- La bandeja reúne avisos de asignación y de franja a partir de eventos persistidos. Los acuses se guardan una sola vez.
+- El panel mide puntualidad de cierres y consumo exacto por activo y material, con períodos UTC y permisos por empresa.
+- Se incorporó una migración aditiva para acuses y un runtime de producción con instrucciones de migración, respaldo y reversión.
+- La aplicación nativa, la traducción integral y un despliegue en cuenta cloud quedan en el roadmap.
+
+[Guía v1.0](docs/development/operations-v1.md) · [Despliegue](docs/development/deployment.md) · [Pruebas](docs/testing/v1.0.0.md).
+
+## v0.9.0
 
 ### Planificación de producción
 
